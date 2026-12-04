@@ -67,7 +67,4 @@ jobs:
         with:
           app-name: 'scope-gate-jw'
           slot-name: 'Production'
-          # Override Oryx leftovers such as `python app.py` (exits, nginx 502)
-          # or `gunicorn app:app` without --chdir.
-          startup-command: 'bash startup.sh'
           publish-profile: ${{ secrets.AZUREAPPSERVICE_PUBLISHPROFILE_ABE10E866F4945E690D8F49F5A165182 }}
