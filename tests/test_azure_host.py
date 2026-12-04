@@ -85,7 +85,7 @@ def test_importing_app_module_does_not_create_working_copy(monkeypatch):
     assert "app = _LazyApp()" in source
 
 
-def test_workflow_sets_startup_command():
+def test_workflow_does_not_set_startup_command():
     text = (REPO_ROOT / ".github/workflows/main_scope-gate-jw.yml").read_text(encoding="utf-8")
-    assert "startup-command: 'bash startup.sh'" in text
+    assert "startup-command" not in text
     assert "chmod +x startup.sh" in text
