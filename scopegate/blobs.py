@@ -13,9 +13,9 @@ import tempfile
 from pathlib import Path
 
 from scopegate.model import Outcome, RecordError
-from scopegate.seed import SEED_ROOT, load_project, load_projects
+from scopegate.seed import load_project, load_projects, locate_seed_root
 from scopegate.working import (
-    WORKING_ROOT,
+    default_working_root,
     ensure_working,
     load_requests,
     project_ids,
@@ -39,7 +39,13 @@ class LocalWorkspace:
         self.dest = dest
 
     def prepare(self) -> Path:
-        return ensure_working(self.seed, self.dest)
+        try:
+            self.dest = ensure_working(self.seed, self.dest)
+            return self.dest
+        except OSError:
+            fallback = Path(tempfile.gettempdir()) / "scopegate-working"
+            self.dest = ensure_working(self.seed, fallback)
+            return self.dest
 
     def project_ids(self) -> list[str]:
         return project_ids(self.prepare())
@@ -242,12 +248,20 @@ def workspace_from_env(
     cache: Path | None = None,
 ):
     """Local data/working when the connection string is empty. Otherwise blobs."""
+    seed = seed or locate_seed_root()
+    dest = dest or default_working_root()
     if connection_string is None:
         connection_string = os.environ.get(CONNECTION_ENV, "")
     if not connection_string.strip():
-        return LocalWorkspace(seed or SEED_ROOT, dest or WORKING_ROOT)
-    client = blob_client
-    if client is None:
+        return LocalWorkspace(seed, dest)
+    if blob_client is not None:
+        return BlobWorkspace(blob_client, seed, cache)
+    try:
         container = os.environ.get(CONTAINER_ENV, DEFAULT_CONTAINER).strip() or DEFAULT_CONTAINER
         client = azure_container(connection_string.strip(), container)
-    return BlobWorkspace(client, seed or SEED_ROOT, cache)
+        workspace = BlobWorkspace(client, seed, cache)
+        workspace.project_ids()
+        return workspace
+    except Exception:
+        # Invalid connection string, missing container, or missing SDK: serve local seeds.
+        return LocalWorkspace(seed, dest)

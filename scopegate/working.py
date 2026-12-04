@@ -8,22 +8,43 @@ This module does not create new projects.
 from __future__ import annotations
 
 import json
+import os
 import shutil
+import tempfile
 from pathlib import Path
 
 from scopegate.model import Outcome, RecordError, client_message
-from scopegate.seed import SEED_ROOT, load_project
+from scopegate.seed import load_project, locate_seed_root
 
 WORKING_ROOT = Path(__file__).resolve().parent.parent / "data" / "working"
 REQUESTS_NAME = "requests.json"
 
 
+def default_working_root() -> Path:
+    """Repo data/working locally. On Azure App Service, wwwroot is often read-only."""
+    if os.environ.get("WEBSITE_INSTANCE_ID"):
+        return Path(os.environ.get("HOME", "/home")) / "data" / "working"
+    return WORKING_ROOT
+
+
 def ensure_working(seed: Path | None = None, dest: Path | None = None) -> Path:
     """Copy the hand-placed folders once. Later calls leave decisions in place."""
-    source = seed or SEED_ROOT
-    folder = dest or WORKING_ROOT
+    source = seed or locate_seed_root()
+    requested = dest is not None
+    folder = dest or default_working_root()
     if not source.is_dir():
         raise RecordError(f"Hand-placed project folders were not found: {source}")
+    try:
+        return _copy_seed(source, folder)
+    except OSError:
+        if requested:
+            raise
+        fallback = Path(tempfile.gettempdir()) / "scopegate-working"
+        return _copy_seed(source, fallback)
+
+
+def _copy_seed(source: Path, folder: Path) -> Path:
+    folder.parent.mkdir(parents=True, exist_ok=True)
     if not folder.exists():
         shutil.copytree(source, folder)
     return folder
@@ -31,8 +52,8 @@ def ensure_working(seed: Path | None = None, dest: Path | None = None) -> Path:
 
 def reset_working(seed: Path | None = None, dest: Path | None = None) -> Path:
     """Delete the working copy and recopy the hand-placed folders."""
-    source = seed or SEED_ROOT
-    folder = dest or WORKING_ROOT
+    source = seed or locate_seed_root()
+    folder = dest or default_working_root()
     if folder.exists():
         shutil.rmtree(folder)
     return ensure_working(source, folder)
