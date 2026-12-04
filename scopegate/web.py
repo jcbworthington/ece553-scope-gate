@@ -40,24 +40,33 @@ def create_app(
     )
     if connection_string is None:
         connection_string = os.environ.get("AZURE_STORAGE_CONNECTION_STRING", "")
-    store = workspace_from_env(
-        seed_root or locate_seed_root(),
-        working_root or default_working_root(),
-        connection_string=connection_string,
-        blob_client=blob_client,
-        cache=cache_root,
-    )
-    try:
-        store.project_ids()
-    except (RecordError, OSError):
-        pass
-    app.config["WORKSPACE"] = store
+    app.config["WORKSPACE"] = None
+    app.config["WS_SEED"] = seed_root
+    app.config["WS_WORKING"] = working_root
+    app.config["WS_CONNECTION"] = connection_string
+    app.config["WS_BLOB_CLIENT"] = blob_client
+    app.config["WS_CACHE"] = cache_root
 
     def workspace():
-        return app.config["WORKSPACE"]
+        store = app.config["WORKSPACE"]
+        if store is not None:
+            return store
+        store = workspace_from_env(
+            app.config["WS_SEED"] or locate_seed_root(),
+            app.config["WS_WORKING"] or default_working_root(),
+            connection_string=app.config["WS_CONNECTION"],
+            blob_client=app.config["WS_BLOB_CLIENT"],
+            cache=app.config["WS_CACHE"],
+        )
+        app.config["WORKSPACE"] = store
+        return store
 
     def projects():
         return workspace().projects()
+
+    @app.get("/health")
+    def health():
+        return {"ok": True}
 
     @app.get("/")
     def client_page():
@@ -67,6 +76,8 @@ def create_app(
             error = None
         except (RecordError, OSError) as exc:
             listed, rows, error = [], [], str(exc)
+        except Exception:
+            listed, rows, error = [], [], "The project folders could not be loaded."
         return render_template(
             "client.html",
             projects=listed,
@@ -125,6 +136,8 @@ def create_app(
             error = None
         except (RecordError, OSError) as exc:
             reviews, error = [], str(exc)
+        except Exception:
+            reviews, error = [], "The project folders could not be loaded."
         return render_template(
             "developer.html",
             reviews=list(reversed(reviews)),

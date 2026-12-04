@@ -56,11 +56,18 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: python-app
-      
+
+      # upload-artifact can drop the executable bit; bash startup.sh still runs it.
+      - name: Keep startup.sh executable
+        run: chmod +x startup.sh
+
       - name: 'Deploy to Azure Web App'
         uses: azure/webapps-deploy@v3
         id: deploy-to-webapp
         with:
           app-name: 'scope-gate-jw'
           slot-name: 'Production'
+          # Override Oryx leftovers such as `python app.py` (exits, nginx 502)
+          # or `gunicorn app:app` without --chdir.
+          startup-command: 'bash startup.sh'
           publish-profile: ${{ secrets.AZUREAPPSERVICE_PUBLISHPROFILE_ABE10E866F4945E690D8F49F5A165182 }}
