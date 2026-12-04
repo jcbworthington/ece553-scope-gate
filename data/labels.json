@@ -1,0 +1,82 @@
+{
+  "written_before_model_call": true,
+  "labels": [
+    {
+      "id": "checkout-reminder-item-name",
+      "project_id": "equipment-checkout",
+      "request": "Put the item name in the reminder email.",
+      "outcome": "same_need",
+      "complexity": "low"
+    },
+    {
+      "id": "checkout-wish-list",
+      "project_id": "equipment-checkout",
+      "request": "Add a wish list.",
+      "outcome": "new_feature",
+      "complexity": "medium"
+    },
+    {
+      "id": "checkout-sell-equipment",
+      "project_id": "equipment-checkout",
+      "request": "Sell the equipment instead of lending it.",
+      "outcome": "need_changed",
+      "complexity": "high"
+    },
+    {
+      "id": "checkout-late-fee-card",
+      "project_id": "equipment-checkout",
+      "request": "Charge a late fee by credit card.",
+      "outcome": "new_feature",
+      "complexity": "high"
+    },
+    {
+      "id": "checkout-staff-check-in",
+      "project_id": "equipment-checkout",
+      "request": "Staff need to check a reserved item back in.",
+      "outcome": "same_need",
+      "complexity": "medium"
+    },
+    {
+      "id": "checkout-three-reminders",
+      "project_id": "equipment-checkout",
+      "request": "Send the reminder three different ways.",
+      "outcome": "same_need",
+      "complexity": "high"
+    },
+    {
+      "id": "booking-reminder-item-name",
+      "project_id": "lab-room-booking",
+      "request": "Put the item name in the reminder email.",
+      "outcome": "new_feature",
+      "complexity": "low"
+    },
+    {
+      "id": "booking-free-next-week",
+      "project_id": "lab-room-booking",
+      "request": "Show which rooms are free next week.",
+      "outcome": "same_need",
+      "complexity": "low"
+    },
+    {
+      "id": "booking-whole-semester",
+      "project_id": "lab-room-booking",
+      "request": "Book the same room every week for the whole semester.",
+      "outcome": "new_feature",
+      "complexity": "high"
+    },
+    {
+      "id": "booking-room-payments",
+      "project_id": "lab-room-booking",
+      "request": "Take payments for room time.",
+      "outcome": "new_feature",
+      "complexity": "high"
+    },
+    {
+      "id": "booking-confirmation-names-room",
+      "project_id": "lab-room-booking",
+      "request": "The confirmation email should name the room and the time.",
+      "outcome": "same_need",
+      "complexity": "low"
+    }
+  ]
+}

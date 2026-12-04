@@ -1,0 +1,5 @@
+azure-storage-blob>=12.24.0
+flask>=3.0.0
+gunicorn>=22.0.0
+openai>=1.68.0
+pytest==8.3.5
