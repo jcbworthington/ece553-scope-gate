@@ -91,8 +91,12 @@ class BlobWorkspace:
         self.cache = cache or Path(tempfile.mkdtemp(prefix="scopegate-blobs-"))
 
     def project_ids(self) -> list[str]:
+        try:
+            names = self.client.list_names()
+        except Exception as exc:
+            raise RecordError("Could not list project folders in Azure Blob Storage.") from exc
         found = []
-        for name in self.client.list_names():
+        for name in names:
             if name.startswith(UPLOAD_PREFIX) or not name.endswith("/README.md"):
                 continue
             project_id = name[: -len("/README.md")]
@@ -116,7 +120,11 @@ class BlobWorkspace:
         return self._materialize(project_id)
 
     def requests(self) -> list[dict]:
-        if REQUESTS_BLOB not in set(self.client.list_names()):
+        try:
+            names = set(self.client.list_names())
+        except Exception as exc:
+            raise RecordError("Could not list project folders in Azure Blob Storage.") from exc
+        if REQUESTS_BLOB not in names:
             return []
         try:
             raw = json.loads(self.client.download(REQUESTS_BLOB).decode("utf-8"))
@@ -259,9 +267,7 @@ def workspace_from_env(
     try:
         container = os.environ.get(CONTAINER_ENV, DEFAULT_CONTAINER).strip() or DEFAULT_CONTAINER
         client = azure_container(connection_string.strip(), container)
-        workspace = BlobWorkspace(client, seed, cache)
-        workspace.project_ids()
-        return workspace
+        return BlobWorkspace(client, seed, cache)
     except Exception:
-        # Invalid connection string, missing container, or missing SDK: serve local seeds.
+        # Invalid connection string or missing SDK: serve local seeds. Do not probe blobs here.
         return LocalWorkspace(seed, dest)

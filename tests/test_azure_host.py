@@ -53,3 +53,39 @@ def test_startup_script_uses_factory_chdir_and_port():
     assert "WEBSITES_PORT" in text
     assert "python -m gunicorn" in text
     assert "0.0.0.0" in text
+
+
+def test_health_does_not_load_working_copies(tmp_path: Path, monkeypatch):
+    monkeypatch.delenv("AZURE_STORAGE_CONNECTION_STRING", raising=False)
+    monkeypatch.delenv("WEBSITE_INSTANCE_ID", raising=False)
+    working = tmp_path / "working"
+    app = create_app(seed_root=SEED_ROOT, working_root=working)
+    client = app.test_client()
+    page = client.get("/health")
+    assert page.status_code == 200
+    assert page.get_json() == {"ok": True}
+    assert not working.exists()
+    home = client.get("/")
+    assert home.status_code == 200
+    assert working.exists()
+
+
+def test_importing_app_module_does_not_create_working_copy(monkeypatch):
+    monkeypatch.delenv("AZURE_STORAGE_CONNECTION_STRING", raising=False)
+    monkeypatch.delenv("WEBSITE_INSTANCE_ID", raising=False)
+    monkeypatch.chdir(REPO_ROOT)
+    import importlib
+    import sys
+
+    sys.modules.pop("app", None)
+    module = importlib.import_module("app")
+    assert callable(module.app)
+    source = (REPO_ROOT / "app.py").read_text(encoding="utf-8")
+    assert "\napp = create_app()" not in source
+    assert "app = _LazyApp()" in source
+
+
+def test_workflow_sets_startup_command():
+    text = (REPO_ROOT / ".github/workflows/main_scope-gate-jw.yml").read_text(encoding="utf-8")
+    assert "startup-command: 'bash startup.sh'" in text
+    assert "chmod +x startup.sh" in text
