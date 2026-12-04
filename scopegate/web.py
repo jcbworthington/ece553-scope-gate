@@ -1,0 +1,263 @@
+"""Local client and developer pages.
+
+The dropdown value is the only project folder passed to judge_request.
+A missing API key surfaces as PromptError and does not become a decision.
+"""
+
+from __future__ import annotations
+
+import os
+import uuid
+from pathlib import Path
+
+from flask import Flask, abort, redirect, render_template, request, url_for
+
+from scopegate.blobs import workspace_from_env
+from scopegate.model import Outcome, RecordError, affects_current_date
+from scopegate.prompt import Draft, PromptError, judge_request
+from scopegate.seed import SEED_ROOT
+from scopegate.working import WORKING_ROOT, safe_project_id
+
+MAX_UPLOAD_BYTES = 100_000
+STATUS_LABELS = {
+    "received": "Received",
+    "in_review": "In review",
+    "decided": "Decided",
+}
+
+
+def create_app(
+    seed_root: Path | None = None,
+    working_root: Path | None = None,
+    *,
+    connection_string: str | None = None,
+    blob_client=None,
+    cache_root: Path | None = None,
+) -> Flask:
+    app = Flask(
+        __name__,
+        template_folder=str(Path(__file__).resolve().parent / "templates"),
+    )
+    if connection_string is None:
+        connection_string = os.environ.get("AZURE_STORAGE_CONNECTION_STRING", "")
+    app.config["WORKSPACE"] = workspace_from_env(
+        seed_root or SEED_ROOT,
+        working_root or WORKING_ROOT,
+        connection_string=connection_string,
+        blob_client=blob_client,
+        cache=cache_root,
+    )
+
+    def workspace():
+        return app.config["WORKSPACE"]
+
+    def projects():
+        return workspace().projects()
+
+    @app.get("/")
+    def client_page():
+        return render_template(
+            "client.html",
+            projects=projects(),
+            requests=_client_rows(workspace().requests()),
+            form_error=None,
+        )
+
+    @app.post("/requests")
+    def submit_request():
+        store = workspace()
+        try:
+            project_id = safe_project_id(request.form.get("project_id", ""))
+        except RecordError as exc:
+            return _client_error(str(exc), 400)
+        if project_id not in store.project_ids():
+            return _client_error(
+                f"No hand-placed project folder named {project_id}. The app does not create projects.",
+                400,
+            )
+        try:
+            body, attachment_name, attachment_bytes = _request_body(request)
+        except RecordError as exc:
+            return _client_error(str(exc), 400)
+
+        row = {
+            "id": uuid.uuid4().hex[:12],
+            "project_id": project_id,
+            "text": body,
+            "attachment_name": attachment_name,
+            "status": "received",
+            "error": None,
+            "draft": None,
+            "decision": None,
+        }
+        if attachment_bytes is not None and attachment_name is not None:
+            store.save_upload(row["id"], attachment_name, attachment_bytes)
+        try:
+            draft = judge_request(project_id, body, root=store.judge_root(project_id))
+        except PromptError as exc:
+            row["error"] = str(exc)
+            _store(store, row)
+            return _client_error(str(exc), 200)
+        row["status"] = "in_review"
+        row["draft"] = _draft_dict(draft)
+        _store(store, row)
+        return redirect(url_for("client_page"))
+
+    @app.get("/developer")
+    def developer_page():
+        reviews = []
+        for row in workspace().requests():
+            if row.get("status") != "in_review" or not row.get("draft"):
+                continue
+            reviews.append(row)
+        return render_template(
+            "developer.html",
+            reviews=list(reversed(reviews)),
+            form_error=None,
+        )
+
+    @app.post("/decisions")
+    def record():
+        store = workspace()
+        request_id = request.form.get("request_id", "").strip()
+        action = request.form.get("action", "")
+        if action not in {"accept", "override"}:
+            return _developer_error("Accept the draft or choose an override.")
+        note = request.form.get("note", "").strip() or "Recorded by the developer."
+        rows = store.requests()
+        row = next((item for item in rows if item.get("id") == request_id), None)
+        if row is None or row.get("status") != "in_review" or not row.get("draft"):
+            abort(404)
+        draft = row["draft"]
+        try:
+            outcome = Outcome(draft["outcome"] if action == "accept" else request.form.get("outcome", ""))
+        except ValueError:
+            return _developer_error("Choose same need, a new feature, or a changed need.")
+        project = store.project_for_rule(row["project_id"])
+        if action == "accept":
+            date_moved = bool(draft["date_moved"])
+        else:
+            date_moved = affects_current_date(project, outcome, _complexity(draft["complexity"]))
+        try:
+            message = store.record(
+                row["project_id"],
+                row["text"],
+                outcome,
+                date_moved,
+                note,
+            )
+        except RecordError as exc:
+            return _developer_error(str(exc))
+        row["status"] = "decided"
+        row["decision"] = {
+            "outcome": outcome.value,
+            "date_moved": date_moved,
+            "note": note,
+            "message": message,
+        }
+        store.save_requests(rows)
+        return redirect(url_for("developer_page"))
+
+    @app.post("/reset")
+    def reset():
+        workspace().reset()
+        return redirect(url_for("developer_page"))
+
+    def _client_error(message: str, status: int):
+        return (
+            render_template(
+                "client.html",
+                projects=projects(),
+                requests=_client_rows(workspace().requests()),
+                form_error=message,
+            ),
+            status,
+        )
+
+    def _developer_error(message: str):
+        reviews = [
+            row
+            for row in workspace().requests()
+            if row.get("status") == "in_review" and row.get("draft")
+        ]
+        return (
+            render_template(
+                "developer.html",
+                reviews=list(reversed(reviews)),
+                form_error=message,
+            ),
+            400,
+        )
+
+    return app
+
+
+def _complexity(value: str):
+    from scopegate.model import Complexity
+
+    return Complexity(value)
+
+
+def _draft_dict(draft: Draft) -> dict:
+    return {
+        "outcome": draft.outcome.value,
+        "complexity": draft.complexity.value,
+        "quotes": list(draft.quotes),
+        "reason": draft.reason,
+        "date_moved": draft.date_moved,
+        "message": draft.message,
+    }
+
+
+def _client_rows(rows: list[dict]) -> list[dict]:
+    visible = []
+    for row in reversed(rows):
+        decision = row.get("decision") or {}
+        visible.append(
+            {
+                "text": row.get("text", ""),
+                "status": STATUS_LABELS.get(row.get("status", ""), row.get("status", "")),
+                "error": row.get("error"),
+                "message": decision.get("message"),
+                "note": decision.get("note"),
+            }
+        )
+    return visible
+
+
+def _store(store, row: dict) -> None:
+    rows = store.requests()
+    rows.append(row)
+    store.save_requests(rows)
+
+
+def _request_body(incoming) -> tuple[str, str | None, bytes | None]:
+    typed = (incoming.form.get("request") or "").strip()
+    upload = incoming.files.get("attachment")
+    attachment_name = None
+    attachment_text = None
+    attachment_bytes = None
+    if upload is not None and upload.filename:
+        attachment_name = Path(upload.filename).name
+        if attachment_name.lower().endswith(".pdf"):
+            raise RecordError("Attach a plain-text file. PDF files are not accepted.")
+        raw = upload.read(MAX_UPLOAD_BYTES + 1)
+        if len(raw) > MAX_UPLOAD_BYTES:
+            raise RecordError("The attached file is too large.")
+        if raw.startswith(b"%PDF"):
+            raise RecordError("Attach a plain-text file. PDF files are not accepted.")
+        attachment_bytes = raw
+        try:
+            attachment_text = raw.decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise RecordError("Attach a plain-text file.") from exc
+        if not attachment_text.strip():
+            raise RecordError("The attached file is empty.")
+    parts = []
+    if typed:
+        parts.append("What the client wrote:\n" + typed)
+    if attachment_text is not None:
+        parts.append(f"Attached file ({attachment_name}):\n{attachment_text.strip()}")
+    if not parts:
+        raise RecordError("Write a request, attach a plain-text file, or both.")
+    return "\n\n".join(parts), attachment_name, attachment_bytes

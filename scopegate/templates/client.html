@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Request a change</title>
+  <style>
+    body { margin: 0; font-family: Calibri, sans-serif; color: #1f2933; background: #f4f7f8; }
+    main { max-width: 42rem; margin: 0 auto; padding: 2rem 1.25rem 3rem; }
+    h1 { color: #1b3a4b; font-size: 1.8rem; margin: 0 0 1rem; }
+    form, .request { background: white; border: 1px solid #d5dee2; border-radius: 8px; padding: 1rem 1.1rem; margin-bottom: 1rem; }
+    label { display: block; font-weight: bold; margin: 0.8rem 0 0.3rem; }
+    select, textarea, input[type=file] { width: 100%; box-sizing: border-box; }
+    textarea { min-height: 6rem; }
+    button { background: #1f6f6a; color: white; border: 0; border-radius: 6px; padding: 0.55rem 0.9rem; margin-top: 1rem; }
+    .error { background: #fff4f4; border: 1px solid #e3b4b4; padding: 0.7rem 0.9rem; border-radius: 6px; }
+    .status { float: right; color: #1f6f6a; font-weight: bold; }
+    a { color: #1f6f6a; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Request a change</h1>
+    <p><a href="{{ url_for('developer_page') }}">Developer review</a></p>
+    {% if form_error %}
+      <p class="error">{{ form_error }}</p>
+    {% endif %}
+    <form method="post" action="{{ url_for('submit_request') }}" enctype="multipart/form-data">
+      <label for="project_id">Project</label>
+      <select id="project_id" name="project_id" required>
+        {% for project in projects %}
+          <option value="{{ project.id }}">{{ project.name }}</option>
+        {% endfor %}
+      </select>
+      <label for="request">What would you like changed?</label>
+      <textarea id="request" name="request"></textarea>
+      <label for="attachment">Attach a text file (optional)</label>
+      <input id="attachment" name="attachment" type="file" accept=".txt,text/plain">
+      <button type="submit">Send request</button>
+    </form>
+    <h2>Your requests</h2>
+    {% for row in requests %}
+      <article class="request">
+        <span class="status">{{ row.status }}</span>
+        <p>{{ row.text }}</p>
+        {% if row.error %}
+          <p class="error">{{ row.error }}</p>
+        {% endif %}
+        {% if row.message %}
+          <p>{{ row.message }}</p>
+          {% if row.note %}<p>{{ row.note }}</p>{% endif %}
+        {% endif %}
+      </article>
+    {% else %}
+      <p>No requests yet.</p>
+    {% endfor %}
+  </main>
+</body>
+</html>
