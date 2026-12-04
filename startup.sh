@@ -1,4 +1,14 @@
 #!/usr/bin/env bash
 # Azure App Service startup. The portal Startup Command is: bash startup.sh
 set -euo pipefail
-exec gunicorn --bind="0.0.0.0:${PORT:-8000}" --timeout 600 "scopegate.web:create_app()"
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+cd "$ROOT"
+export PYTHONPATH="${ROOT}${PYTHONPATH:+:${PYTHONPATH}}"
+# App Service sets PORT. Some images only set WEBSITES_PORT. Nginx expects this bind.
+PORT_VALUE="${PORT:-${WEBSITES_PORT:-8000}}"
+export PORT="$PORT_VALUE"
+exec python -m gunicorn \
+  --chdir "$ROOT" \
+  --bind="0.0.0.0:${PORT_VALUE}" \
+  --timeout 600 \
+  "scopegate.web:create_app()"

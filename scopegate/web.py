@@ -15,8 +15,8 @@ from flask import Flask, abort, redirect, render_template, request, url_for
 from scopegate.blobs import workspace_from_env
 from scopegate.model import Outcome, RecordError, affects_current_date
 from scopegate.prompt import Draft, PromptError, judge_request
-from scopegate.seed import SEED_ROOT
-from scopegate.working import WORKING_ROOT, safe_project_id
+from scopegate.seed import locate_seed_root
+from scopegate.working import default_working_root, safe_project_id
 
 MAX_UPLOAD_BYTES = 100_000
 STATUS_LABELS = {
@@ -40,13 +40,18 @@ def create_app(
     )
     if connection_string is None:
         connection_string = os.environ.get("AZURE_STORAGE_CONNECTION_STRING", "")
-    app.config["WORKSPACE"] = workspace_from_env(
-        seed_root or SEED_ROOT,
-        working_root or WORKING_ROOT,
+    store = workspace_from_env(
+        seed_root or locate_seed_root(),
+        working_root or default_working_root(),
         connection_string=connection_string,
         blob_client=blob_client,
         cache=cache_root,
     )
+    try:
+        store.project_ids()
+    except (RecordError, OSError):
+        pass
+    app.config["WORKSPACE"] = store
 
     def workspace():
         return app.config["WORKSPACE"]
@@ -56,11 +61,17 @@ def create_app(
 
     @app.get("/")
     def client_page():
+        try:
+            listed = projects()
+            rows = _client_rows(workspace().requests())
+            error = None
+        except (RecordError, OSError) as exc:
+            listed, rows, error = [], [], str(exc)
         return render_template(
             "client.html",
-            projects=projects(),
-            requests=_client_rows(workspace().requests()),
-            form_error=None,
+            projects=listed,
+            requests=rows,
+            form_error=error,
         )
 
     @app.post("/requests")
@@ -105,15 +116,19 @@ def create_app(
 
     @app.get("/developer")
     def developer_page():
-        reviews = []
-        for row in workspace().requests():
-            if row.get("status") != "in_review" or not row.get("draft"):
-                continue
-            reviews.append(row)
+        try:
+            reviews = [
+                row
+                for row in workspace().requests()
+                if row.get("status") == "in_review" and row.get("draft")
+            ]
+            error = None
+        except (RecordError, OSError) as exc:
+            reviews, error = [], str(exc)
         return render_template(
             "developer.html",
             reviews=list(reversed(reviews)),
-            form_error=None,
+            form_error=error,
         )
 
     @app.post("/decisions")

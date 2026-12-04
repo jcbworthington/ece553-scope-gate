@@ -6,12 +6,30 @@ the working copy. The model sees every file, pasted by Project.prompt_text.
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 from scopegate.model import Project, ProjectFile, RecordError
 from scopegate.readme import fields_from_readme as readme_fields
 
 SEED_ROOT = Path(__file__).resolve().parent.parent / "data" / "projects"
+
+
+def locate_seed_root() -> Path:
+    """Find data/projects even when Azure's cwd is not the repo root."""
+    candidates = [
+        SEED_ROOT,
+        Path.cwd() / "data" / "projects",
+        Path(os.environ.get("HOME", "/")) / "site" / "wwwroot" / "data" / "projects",
+        Path("/home/web_sierra/wwwroot/data/projects"),
+    ]
+    for path in candidates:
+        try:
+            if path.is_dir() and any(child.is_dir() for child in path.iterdir()):
+                return path
+        except OSError:
+            continue
+    return SEED_ROOT
 
 
 def _read_folder(folder: Path) -> list[ProjectFile]:
