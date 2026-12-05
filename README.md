@@ -50,8 +50,7 @@ The client page is `/` and the developer page is `/developer`. With `AZURE_STORA
 The site is not deployed from this repo. Create a Linux Python Web App in the portal, then enter these settings. Do not put the values in the repo.
 
 - Stack: Python 3.12. `runtime.txt` pins `python-3.12`.
-- Startup Command: `bash startup.sh` (set in the Azure portal; the GitHub Actions deploy cannot set it with publish-profile auth).
-- That script `cd`s to the repo root, then runs `python -m gunicorn --chdir <root> --bind=0.0.0.0:${PORT:-${WEBSITES_PORT:-8000}} --timeout 600 "scopegate.web:create_app()"`.
+- Portal Startup Command should be `gunicorn --bind=0.0.0.0:8000 --timeout 600 app:app` because Oryx wraps gunicorn with the venv; `bash startup.sh` often does not.
 - `GET /health` returns `{"ok": true}` without copying working folders or importing Azure/OpenAI. Use it to tell a failed process start from a page-load error.
 - Optional application setting `APP_DEBUG=1` (not a secret): unhandled 500s return the exception text as plain text, with connection strings and API keys redacted. Turn it off after debugging.
 - Application settings, names only:
