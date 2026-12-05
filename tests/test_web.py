@@ -41,6 +41,15 @@ def test_dropdown_lists_only_hand_placed_folders(client):
     assert "Create project" not in body
     assert "<textarea" in body
     assert 'type="file"' in body
+    assert 'data-project="equipment-checkout"' in body
+    assert "Students reserve equipment" in body
+    assert "Instructors book a lab room" in body
+    assert "2026-12-11" in body
+    assert "2026-12-04" in body
+    assert "A student can reserve an available item" in body
+    assert "No decisions yet." in body
+    assert "Checkout for" not in body
+    assert "NotImplementedError" not in body
     assert 'rel="icon"' in body
     icon = client.get("/favicon.ico")
     assert icon.status_code == 200
@@ -142,6 +151,9 @@ def test_accept_writes_the_working_readme_only(client, working, monkeypatch):
     assert "Decided" in client_page
     assert "We can do this in the current project." in client_page
     assert "Ship the name in the reminder." in client_page
+    assert "Put the item name in the reminder email." in client_page
+    assert "Date holds" in client_page
+    assert "Same need" in client_page
     assert "UNIQUE_QUOTE_TOKEN" not in client_page
     assert "No drafts waiting." in client.get("/developer").get_data(as_text=True)
 
