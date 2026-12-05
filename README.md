@@ -28,12 +28,12 @@ The date rule lives in `scopegate/model.py` and does not call a model. It uses `
 
 `scopegate.judge_request(project_id, request_text)` reads that one hand-placed folder and calls the homework Azure OpenAI deployment. Set `API_KEY_MF_AZURE_OPENAI` in the environment first. The tests do not call the network and pass when the key is unset.
 
-`data/labels.json` holds eleven expected outcomes and complexities, written before any scored run. `scopegate/score.py` compares a later draft with those labels. It checks outcome agreement and whether every quote is in that project's pasted files. It does not call the model. The live score is still waiting on `API_KEY_MF_AZURE_OPENAI`.
+`data/labels.json` holds expected outcomes and complexities, written before a scored run. `scopegate/score.py` compares a later draft with those labels. It checks outcome agreement and whether every quote is in that project's pasted files. It does not call the model. The live score is still waiting on `API_KEY_MF_AZURE_OPENAI`.
 
 - High complexity moves the completion date.
 - Medium complexity moves it when `buffer_days` is below that project’s `small_buffer_days`.
 - Low complexity leaves the date where it is.
-- A new feature or a changed need does not slide the current date.
+- A new feature, a changed need, or a rejection does not slide the current date.
 
 Equipment checkout has 10 buffer days, so a medium request stays on the date. Lab room booking has 4, so the same band moves its date.
 

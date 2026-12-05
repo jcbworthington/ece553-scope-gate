@@ -58,10 +58,16 @@ Client request:
 Project files:
 {project.prompt_text()}
 Reply with one JSON object and no other text. Use exactly these keys:
-- outcome: same_need, new_feature, or need_changed
+- outcome: same_need, new_feature, need_changed, or rejected
 - complexity: low, medium, or high
 - quotes: an array of short excerpts copied from the project files
 - reason: one sentence
+
+Choose outcome this way:
+- same_need: the request is still the original need or an existing requirement.
+- new_feature: extra work in the same product that could wait until after delivery, including items already listed as out of scope.
+- need_changed: the request replaces what the project is for.
+- rejected: the request does not belong in this product at all, now or later. Unrelated work is rejected, not a new feature.
 
 Do not invent a due date. Do not add a date, a buffer, or any other key.
 """
@@ -111,7 +117,7 @@ def parse_reply(text: str, project: Project) -> Draft:
         outcome = Outcome(data["outcome"])
     except ValueError as exc:
         raise PromptError(
-            "outcome must be same_need, new_feature, or need_changed."
+            "outcome must be same_need, new_feature, need_changed, or rejected."
         ) from exc
     try:
         complexity = Complexity(data["complexity"])
