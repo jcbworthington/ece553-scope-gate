@@ -4,24 +4,168 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Request a change</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet">
   <style>
-    body { margin: 0; font-family: Calibri, sans-serif; color: #1f2933; background: #f4f7f8; }
-    main { max-width: 42rem; margin: 0 auto; padding: 2rem 1.25rem 3rem; }
-    h1 { color: #1b3a4b; font-size: 1.8rem; margin: 0 0 1rem; }
-    form, .request { background: white; border: 1px solid #d5dee2; border-radius: 8px; padding: 1rem 1.1rem; margin-bottom: 1rem; }
-    label { display: block; font-weight: bold; margin: 0.8rem 0 0.3rem; }
-    select, textarea, input[type=file] { width: 100%; box-sizing: border-box; }
-    textarea { min-height: 6rem; }
-    button { background: #1f6f6a; color: white; border: 0; border-radius: 6px; padding: 0.55rem 0.9rem; margin-top: 1rem; }
-    .error { background: #fff4f4; border: 1px solid #e3b4b4; padding: 0.7rem 0.9rem; border-radius: 6px; }
-    .status { float: right; color: #1f6f6a; font-weight: bold; }
-    a { color: #1f6f6a; }
+    :root {
+      --navy: #0c2340;
+      --gold: #b38a2e;
+      --gold-soft: #d4c49a;
+      --cream: #f3eee3;
+      --paper: #fffdf8;
+      --rule: #d7ccb8;
+      --ink: #1c1917;
+      --muted: #5b564e;
+      --forest: #2c5a4a;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; }
+    body {
+      font-family: "Source Sans 3", Calibri, "Segoe UI", sans-serif;
+      color: var(--ink);
+      background: var(--cream);
+      font-size: 16px;
+      line-height: 1.5;
+    }
+    .masthead {
+      background: var(--navy);
+      color: #f7f1e4;
+      border-bottom: 4px solid var(--gold);
+    }
+    .masthead-inner {
+      max-width: 42rem;
+      margin: 0 auto;
+      padding: 0.7rem 1.35rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+    .brand { display: flex; align-items: center; gap: 0.65rem; min-width: 0; }
+    .brand-text { display: flex; flex-direction: column; line-height: 1.1; }
+    .name {
+      font-family: "Source Serif 4", Georgia, serif;
+      font-size: 1.05rem;
+      font-weight: 600;
+    }
+    .systems {
+      font-size: 0.62rem;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--gold-soft);
+      margin-top: 0.12rem;
+    }
+    .product {
+      font-size: 0.78rem;
+      color: var(--gold-soft);
+      letter-spacing: 0.02em;
+      padding-left: 0.75rem;
+      margin-left: 0.15rem;
+      border-left: 1px solid #3a5470;
+      white-space: nowrap;
+    }
+    .role {
+      font-size: 0.78rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #e6d7a8;
+      flex-shrink: 0;
+    }
+    main { max-width: 42rem; margin: 0 auto; padding: 2rem 1.35rem 3.25rem; }
+    .lede {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 1rem;
+      margin-bottom: 1.35rem;
+    }
+    h1 {
+      font-family: "Source Serif 4", Georgia, serif;
+      font-size: 2rem;
+      line-height: 1.15;
+      font-weight: 700;
+      color: var(--navy);
+      margin: 0;
+    }
+    a { color: var(--navy); font-weight: 600; }
+    form, .request {
+      background: var(--paper);
+      border: 1px solid var(--rule);
+      border-top: 3px solid var(--navy);
+      padding: 1.15rem 1.2rem 1.25rem;
+      margin-bottom: 1rem;
+    }
+    label {
+      display: block;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--navy);
+      margin: 0.95rem 0 0.35rem;
+    }
+    label:first-of-type { margin-top: 0; }
+    select, textarea, input[type=file], input[type=text] {
+      width: 100%;
+      font: inherit;
+      color: var(--ink);
+      background: #fff;
+      border: 1px solid #cfc6b4;
+      padding: 0.45rem 0.55rem;
+    }
+    select, textarea { border-radius: 0; }
+    textarea { min-height: 6.25rem; resize: vertical; }
+    button {
+      background: var(--navy);
+      color: #f7f1e4;
+      border: 0;
+      padding: 0.55rem 1.05rem;
+      margin-top: 1.1rem;
+      font: inherit;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+    }
+    h2 {
+      font-family: "Source Serif 4", Georgia, serif;
+      font-size: 1.28rem;
+      color: var(--navy);
+      margin: 1.75rem 0 0.75rem;
+    }
+    .request { overflow: hidden; }
+    .status {
+      float: right;
+      color: var(--navy);
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+    .status.decided { color: var(--forest); }
+    .request p { margin: 0.45rem 0 0; }
+    .request p:first-of-type { margin-top: 0; padding-right: 7rem; }
+    .note { color: var(--muted); }
+    .error {
+      background: #f8ece8;
+      border: 1px solid #c45c4a;
+      padding: 0.7rem 0.9rem;
+      margin-bottom: 1rem;
+    }
   </style>
 </head>
 <body>
+  <header class="masthead">
+    <div class="masthead-inner">
+      {% include "_lockup.html" %}
+      <div class="role">Client</div>
+    </div>
+  </header>
   <main>
-    <h1>Request a change</h1>
-    <p><a href="{{ url_for('developer_page') }}">Developer review</a></p>
+    <div class="lede">
+      <h1>Request a change</h1>
+      <a href="{{ url_for('developer_page') }}">Developer review</a>
+    </div>
     {% if form_error %}
       <p class="error">{{ form_error }}</p>
     {% endif %}
@@ -41,14 +185,14 @@
     <h2>Your requests</h2>
     {% for row in requests %}
       <article class="request">
-        <span class="status">{{ row.status }}</span>
+        <span class="status{% if row.status == 'Decided' %} decided{% endif %}">{{ row.status }}</span>
         <p>{{ row.text }}</p>
         {% if row.error %}
           <p class="error">{{ row.error }}</p>
         {% endif %}
         {% if row.message %}
           <p>{{ row.message }}</p>
-          {% if row.note %}<p>{{ row.note }}</p>{% endif %}
+          {% if row.note %}<p class="note">{{ row.note }}</p>{% endif %}
         {% endif %}
       </article>
     {% else %}
