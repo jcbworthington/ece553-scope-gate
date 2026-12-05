@@ -7,7 +7,6 @@ so nginx is not left without a WSGI app.
 from __future__ import annotations
 
 import os
-import sys
 import traceback
 from pathlib import Path
 
@@ -64,17 +63,35 @@ class _LazyApp:
 app = _LazyApp()
 
 
+def _gunicorn_bin() -> str:
+    home = Path(os.environ.get("HOME", "/home"))
+    for path in (
+        Path("/antenv/bin/gunicorn"),
+        home / "antenv/bin/gunicorn",
+        ROOT / "antenv/bin/gunicorn",
+        Path("/home/web_sierra/antenv/bin/gunicorn"),
+        Path("/home/web_sierra/wwwroot/antenv/bin/gunicorn"),
+    ):
+        if path.is_file() and os.access(path, os.X_OK):
+            return str(path)
+    import shutil
+
+    found = shutil.which("gunicorn")
+    if found:
+        return found
+    raise FileNotFoundError("gunicorn not found after looking in antenv")
+
+
 if __name__ == "__main__":
     os.chdir(ROOT)
     existing = os.environ.get("PYTHONPATH", "")
     os.environ["PYTHONPATH"] = str(ROOT) if not existing else f"{ROOT}:{existing}"
     port = os.environ.get("PORT") or os.environ.get("WEBSITES_PORT") or "8000"
+    gunicorn = _gunicorn_bin()
     os.execv(
-        sys.executable,
+        gunicorn,
         [
-            sys.executable,
-            "-m",
-            "gunicorn",
+            gunicorn,
             "--chdir",
             str(ROOT),
             "--bind",
@@ -86,6 +103,6 @@ if __name__ == "__main__":
             "--error-logfile",
             "-",
             "--capture-output",
-            "scopegate.web:create_app()",
+            "app:app",
         ],
     )

@@ -45,14 +45,29 @@ def test_bad_storage_connection_falls_back_to_seed_folders(tmp_path: Path, monke
     assert 'value="equipment-checkout"' in page.get_data(as_text=True)
 
 
-def test_startup_script_uses_factory_chdir_and_port():
+def test_startup_script_activates_antenv_and_serves_app_app():
     text = (REPO_ROOT / "startup.sh").read_text(encoding="utf-8")
-    assert "scopegate.web:create_app()" in text
+    assert "app:app" in text
+    assert "scopegate.web:create_app()" not in text
+    assert "/antenv/bin/activate" in text
+    assert "${HOME}/antenv/bin/activate" in text
     assert "--chdir" in text
     assert "PORT" in text
     assert "WEBSITES_PORT" in text
-    assert "python -m gunicorn" in text
+    assert "gunicorn" in text
     assert "0.0.0.0" in text
+    assert "--timeout 600" in text
+
+
+def test_app_py_serves_app_app_not_the_factory():
+    source = (REPO_ROOT / "app.py").read_text(encoding="utf-8")
+    assert "scopegate.web:create_app()" not in source
+    assert '"app:app"' in source or "'app:app'" in source
+
+
+def test_gunicorn_is_in_requirements():
+    text = (REPO_ROOT / "requirements.txt").read_text(encoding="utf-8")
+    assert "gunicorn" in text
 
 
 def test_health_does_not_load_working_copies(tmp_path: Path, monkeypatch):
