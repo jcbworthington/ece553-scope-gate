@@ -39,14 +39,23 @@ def ensure_working(seed: Path | None = None, dest: Path | None = None) -> Path:
     except OSError:
         if requested:
             raise
-        fallback = Path(tempfile.gettempdir()) / "scopegate-working"
+        home = Path(os.environ.get("HOME") or tempfile.gettempdir())
+        fallback = home / "data" / "working"
         return _copy_seed(source, fallback)
+
+
+def _has_project_folders(folder: Path) -> bool:
+    try:
+        return folder.is_dir() and any(path.is_dir() for path in folder.iterdir())
+    except OSError:
+        return False
 
 
 def _copy_seed(source: Path, folder: Path) -> Path:
     folder.parent.mkdir(parents=True, exist_ok=True)
-    if not folder.exists():
-        shutil.copytree(source, folder)
+    if _has_project_folders(folder):
+        return folder
+    shutil.copytree(source, folder, dirs_exist_ok=True)
     return folder
 
 
