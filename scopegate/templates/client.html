@@ -153,6 +153,69 @@
       padding: 0.7rem 0.9rem;
       margin-bottom: 1rem;
     }
+    {% for project in projects %}
+    form:has(#project_id option[value="{{ project.id }}"]:checked) .snapshot[data-project="{{ project.id }}"] {
+      display: block;
+    }
+    {% endfor %}
+    .snapshot {
+      display: none;
+      margin: 1rem 0 0.15rem;
+      padding: 0.85rem 0.95rem 0.95rem;
+      background: #f7f3ea;
+      border: 1px solid var(--rule);
+    }
+    .snapshot .need { margin: 0 0 0.7rem; }
+    .snapshot .due {
+      margin: 0;
+      font-weight: 600;
+      color: var(--navy);
+    }
+    .snapshot .due span {
+      display: block;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 0.12rem;
+    }
+    .snapshot h3 {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--navy);
+      margin: 0.9rem 0 0.35rem;
+    }
+    .snapshot ul {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .snapshot li {
+      padding: 0.38rem 0;
+      border-top: 1px solid var(--rule);
+    }
+    .snapshot li:first-child { border-top: 0; padding-top: 0; }
+    .req-id {
+      font-weight: 700;
+      color: var(--navy);
+      margin-right: 0.35rem;
+    }
+    .req-status {
+      display: inline-block;
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-right: 0.4rem;
+    }
+    .req-status.in_progress { color: var(--navy); }
+    .req-status.done { color: var(--forest); }
+    .snapshot .log p { margin: 0; }
+    .snapshot .empty-log { margin: 0; color: var(--muted); }
   </style>
 </head>
 <body>
@@ -177,6 +240,41 @@
           <option value="{{ project.id }}">{{ project.name }}</option>
         {% endfor %}
       </select>
+      {% for project in projects %}
+      <section class="snapshot" data-project="{{ project.id }}" aria-label="{{ project.name }}">
+        <p class="need">{{ project.original_need }}</p>
+        <p class="due"><span>Estimated completion</span> {{ project.due_date }}</p>
+        <h3>Progress</h3>
+        <ul>
+          {% for item in project.requirements %}
+          <li>
+            <span class="req-id">{{ item.id }}</span>
+            <span class="req-status {{ item.status }}">{{ item.status_label }}</span>
+            {{ item.statement }}
+          </li>
+          {% endfor %}
+        </ul>
+        <h3>Out of scope</h3>
+        <ul>
+          {% for item in project.out_of_scope %}
+          <li>{{ item }}</li>
+          {% endfor %}
+        </ul>
+        <h3>Decision log</h3>
+        {% if project.decisions %}
+        <ul class="log">
+          {% for item in project.decisions %}
+          <li>
+            <p>{{ item.summary }}</p>
+            <p class="note">{{ item.outcome_label }} · {% if item.date_moved %}Date moved{% else %}Date holds{% endif %} · {{ item.note }}</p>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="empty-log">No decisions yet.</p>
+        {% endif %}
+      </section>
+      {% endfor %}
       <label for="request">What would you like changed?</label>
       <textarea id="request" name="request"></textarea>
       <label for="attachment">Attach a text file (optional)</label>
@@ -200,5 +298,19 @@
       <p>No requests yet.</p>
     {% endfor %}
   </main>
+  <script>
+    (function () {
+      var select = document.getElementById("project_id");
+      if (!select) return;
+      function showChosen() {
+        var chosen = select.value;
+        document.querySelectorAll(".snapshot").forEach(function (panel) {
+          panel.style.display = panel.getAttribute("data-project") === chosen ? "block" : "none";
+        });
+      }
+      select.addEventListener("change", showChosen);
+      showChosen();
+    })();
+  </script>
 </body>
 </html>
