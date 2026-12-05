@@ -89,3 +89,54 @@ def test_workflow_does_not_set_startup_command():
     text = (REPO_ROOT / ".github/workflows/main_scope-gate-jw.yml").read_text(encoding="utf-8")
     assert "startup-command" not in text
     assert "chmod +x startup.sh" in text
+
+
+def test_health_survives_workspace_and_azure_sdk_failure(tmp_path: Path, monkeypatch):
+    monkeypatch.delenv("AZURE_STORAGE_CONNECTION_STRING", raising=False)
+    monkeypatch.delenv("APP_DEBUG", raising=False)
+
+    def boom(*args, **kwargs):
+        raise ImportError("No module named 'azure.storage.blob'")
+
+    monkeypatch.setattr("scopegate.blobs.workspace_from_env", boom)
+    app = create_app(seed_root=SEED_ROOT, working_root=tmp_path / "working")
+    client = app.test_client()
+    page = client.get("/health")
+    assert page.status_code == 200
+    assert page.get_json() == {"ok": True}
+    home = client.get("/")
+    assert home.status_code == 200
+    assert "could not be loaded" in home.get_data(as_text=True)
+
+
+def test_app_debug_returns_exception_text(tmp_path: Path, monkeypatch):
+    monkeypatch.setenv("APP_DEBUG", "1")
+    monkeypatch.setenv("AZURE_STORAGE_CONNECTION_STRING", "AccountKey=unit-test-secret")
+    app = create_app(seed_root=SEED_ROOT, working_root=tmp_path / "working")
+
+    @app.route("/boom", methods=["GET"])
+    def boom():
+        raise RuntimeError("unit-test-boom AccountKey=unit-test-secret")
+
+    page = app.test_client().get("/boom")
+    body = page.get_data(as_text=True)
+    assert page.status_code == 500
+    assert "RuntimeError" in body
+    assert "unit-test-boom" in body
+    assert "AccountKey=unit-test-secret" not in body
+    assert "[AZURE_STORAGE_CONNECTION_STRING]" in body
+
+
+def test_app_debug_off_hides_exception_text(tmp_path: Path, monkeypatch):
+    monkeypatch.delenv("APP_DEBUG", raising=False)
+    app = create_app(seed_root=SEED_ROOT, working_root=tmp_path / "working")
+
+    @app.route("/boom", methods=["GET"])
+    def boom():
+        raise RuntimeError("unit-test-boom")
+
+    page = app.test_client().get("/boom")
+    body = page.get_data(as_text=True)
+    assert page.status_code == 500
+    assert "unit-test-boom" not in body
+    assert "Internal Server Error" in body

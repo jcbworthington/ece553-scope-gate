@@ -2,28 +2,49 @@
 
 The dropdown value is the only project folder passed to judge_request.
 A missing API key surfaces as PromptError and does not become a decision.
+
+Heavy Azure/OpenAI imports stay inside request handlers so /health can load
+even when those packages or seed folders fail.
 """
 
 from __future__ import annotations
 
 import os
+import traceback
 import uuid
 from pathlib import Path
 
-from flask import Flask, abort, redirect, render_template, request, url_for
+from flask import Flask, abort, jsonify, redirect, render_template, request, url_for
+from werkzeug.exceptions import HTTPException
 
-from scopegate.blobs import workspace_from_env
 from scopegate.model import Outcome, RecordError, affects_current_date
-from scopegate.prompt import Draft, PromptError, judge_request
-from scopegate.seed import locate_seed_root
-from scopegate.working import default_working_root, safe_project_id
+from scopegate.prompt import PromptError, judge_request
 
+DEBUG_ENV = "APP_DEBUG"
+SECRET_ENVS = ("AZURE_STORAGE_CONNECTION_STRING", "API_KEY_MF_AZURE_OPENAI")
 MAX_UPLOAD_BYTES = 100_000
 STATUS_LABELS = {
     "received": "Received",
     "in_review": "In review",
     "decided": "Decided",
 }
+
+
+def _debug_enabled() -> bool:
+    return os.environ.get(DEBUG_ENV, "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _redact(text: str) -> str:
+    redacted = text
+    for key in SECRET_ENVS:
+        value = os.environ.get(key, "")
+        if value:
+            redacted = redacted.replace(value, f"[{key}]")
+    return redacted
+
+
+def _debug_body(exc: BaseException) -> str:
+    return _redact("".join(traceback.format_exception(exc)))
 
 
 def create_app(
@@ -38,6 +59,7 @@ def create_app(
         __name__,
         template_folder=str(Path(__file__).resolve().parent / "templates"),
     )
+    app.config["PROPAGATE_EXCEPTIONS"] = False
     if connection_string is None:
         connection_string = os.environ.get("AZURE_STORAGE_CONNECTION_STRING", "")
     app.config["WORKSPACE"] = None
@@ -46,11 +68,34 @@ def create_app(
     app.config["WS_CONNECTION"] = connection_string
     app.config["WS_BLOB_CLIENT"] = blob_client
     app.config["WS_CACHE"] = cache_root
+    app.config["BOOT_ERROR"] = None
+
+    @app.route("/health", methods=["GET"])
+    def health():
+        payload = {"ok": True}
+        if _debug_enabled() and app.config.get("BOOT_ERROR"):
+            payload["boot_error"] = app.config["BOOT_ERROR"]
+        try:
+            return jsonify(payload)
+        except Exception:
+            return ('{"ok":true}', 200, {"Content-Type": "application/json"})
+
+    @app.errorhandler(Exception)
+    def unhandled(exc):
+        if isinstance(exc, HTTPException):
+            return exc
+        if _debug_enabled():
+            return app.response_class(_debug_body(exc), status=500, mimetype="text/plain")
+        return app.response_class("Internal Server Error", status=500, mimetype="text/plain")
 
     def workspace():
         store = app.config["WORKSPACE"]
         if store is not None:
             return store
+        from scopegate.blobs import workspace_from_env
+        from scopegate.seed import locate_seed_root
+        from scopegate.working import default_working_root
+
         store = workspace_from_env(
             app.config["WS_SEED"] or locate_seed_root(),
             app.config["WS_WORKING"] or default_working_root(),
@@ -64,11 +109,7 @@ def create_app(
     def projects():
         return workspace().projects()
 
-    @app.get("/health")
-    def health():
-        return {"ok": True}
-
-    @app.get("/")
+    @app.route("/", methods=["GET"])
     def client_page():
         try:
             listed = projects()
@@ -85,8 +126,10 @@ def create_app(
             form_error=error,
         )
 
-    @app.post("/requests")
+    @app.route("/requests", methods=["POST"])
     def submit_request():
+        from scopegate.working import safe_project_id
+
         store = workspace()
         try:
             project_id = safe_project_id(request.form.get("project_id", ""))
@@ -125,7 +168,7 @@ def create_app(
         _store(store, row)
         return redirect(url_for("client_page"))
 
-    @app.get("/developer")
+    @app.route("/developer", methods=["GET"])
     def developer_page():
         try:
             reviews = [
@@ -144,7 +187,7 @@ def create_app(
             form_error=error,
         )
 
-    @app.post("/decisions")
+    @app.route("/decisions", methods=["POST"])
     def record():
         store = workspace()
         request_id = request.form.get("request_id", "").strip()
@@ -186,7 +229,7 @@ def create_app(
         store.save_requests(rows)
         return redirect(url_for("developer_page"))
 
-    @app.post("/reset")
+    @app.route("/reset", methods=["POST"])
     def reset():
         workspace().reset()
         return redirect(url_for("developer_page"))
@@ -226,7 +269,7 @@ def _complexity(value: str):
     return Complexity(value)
 
 
-def _draft_dict(draft: Draft) -> dict:
+def _draft_dict(draft) -> dict:
     return {
         "outcome": draft.outcome.value,
         "complexity": draft.complexity.value,
