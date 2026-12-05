@@ -24,6 +24,7 @@ class Outcome(str, Enum):
     NEW_FEATURE = "new_feature"
     NEED_CHANGED = "need_changed"
     REJECTED = "rejected"
+    NOT_CLEAR = "not_clear"
 
 
 class Complexity(str, Enum):
@@ -44,6 +45,7 @@ CLIENT_MESSAGE = {
         "This changes what the project is for. We should agree on the new need first."
     ),
     (Outcome.REJECTED, False): "This is not something we can do in this project.",
+    (Outcome.NOT_CLEAR, False): "The request is not clear enough to decide.",
 }
 
 
@@ -200,12 +202,12 @@ def affects_current_date(
     """The current due date moves only for the same need, and only when the band says so.
 
     A new feature waits until after delivery. A changed need stops work until
-    the agreement is rewritten. A rejection is not taken. None of those slide
-    the date already set.
+    the agreement is rewritten. A rejection is not taken. An unclear request
+    waits for a clearer one. None of those slide the date already set.
     """
     if not isinstance(outcome, Outcome):
         raise RecordError(
-            "outcome must be same_need, new_feature, need_changed, or rejected."
+            "outcome must be same_need, new_feature, need_changed, rejected, or not_clear."
         )
     if outcome is not Outcome.SAME_NEED:
         return False
