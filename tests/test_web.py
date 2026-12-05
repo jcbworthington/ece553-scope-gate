@@ -41,6 +41,12 @@ def test_dropdown_lists_only_hand_placed_folders(client):
     assert "Create project" not in body
     assert "<textarea" in body
     assert 'type="file"' in body
+    assert 'rel="icon"' in body
+    icon = client.get("/favicon.ico")
+    assert icon.status_code == 200
+    assert b"#0c2340" in icon.get_data()
+    developer = client.get("/developer").get_data(as_text=True)
+    assert 'rel="icon"' in developer
 
 
 def test_missing_key_shows_the_error_and_no_decision(client, monkeypatch):

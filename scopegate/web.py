@@ -14,7 +14,7 @@ import traceback
 import uuid
 from pathlib import Path
 
-from flask import Flask, jsonify, redirect, render_template, request, url_for
+from flask import Flask, jsonify, redirect, render_template, request, send_from_directory, url_for
 from werkzeug.exceptions import HTTPException
 
 from scopegate.model import Outcome, RecordError, affects_current_date
@@ -55,9 +55,11 @@ def create_app(
     blob_client=None,
     cache_root: Path | None = None,
 ) -> Flask:
+    package = Path(__file__).resolve().parent
     app = Flask(
         __name__,
-        template_folder=str(Path(__file__).resolve().parent / "templates"),
+        template_folder=str(package / "templates"),
+        static_folder=str(package / "static"),
     )
     app.config["PROPAGATE_EXCEPTIONS"] = False
     if connection_string is None:
@@ -79,6 +81,12 @@ def create_app(
             return jsonify(payload)
         except Exception:
             return ('{"ok":true}', 200, {"Content-Type": "application/json"})
+
+    @app.route("/favicon.ico")
+    def favicon():
+        return send_from_directory(
+            app.static_folder, "favicon.svg", mimetype="image/svg+xml"
+        )
 
     @app.errorhandler(Exception)
     def unhandled(exc):
