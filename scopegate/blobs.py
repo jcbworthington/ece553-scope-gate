@@ -13,7 +13,13 @@ import tempfile
 from pathlib import Path
 
 from scopegate.model import Outcome, RecordError
-from scopegate.seed import load_project, load_projects, locate_seed_root
+from scopegate.seed import (
+    iter_seed_files,
+    load_project,
+    load_projects,
+    locate_seed_root,
+    packaged_project_ids,
+)
 from scopegate.working import (
     default_working_root,
     ensure_working,
@@ -79,7 +85,11 @@ class LocalWorkspace:
         return None
 
     def reset(self) -> None:
-        reset_working(self.seed, self.dest)
+        try:
+            self.dest = reset_working(self.seed, self.dest)
+        except OSError:
+            home = Path(os.environ.get("HOME") or tempfile.gettempdir())
+            self.dest = reset_working(self.seed, home / "data" / "working")
 
 
 class BlobWorkspace:
@@ -90,7 +100,7 @@ class BlobWorkspace:
         self.seed = seed
         self.cache = cache or Path(tempfile.mkdtemp(prefix="scopegate-blobs-"))
 
-    def project_ids(self) -> list[str]:
+    def _listed_project_ids(self) -> list[str]:
         try:
             names = self.client.list_names()
         except Exception as exc:
@@ -103,6 +113,23 @@ class BlobWorkspace:
             if project_id and "/" not in project_id and project_id not in {".", ".."}:
                 found.append(project_id)
         return sorted(set(found))
+
+    def _copy_packaged_seeds(self) -> None:
+        for project_id in packaged_project_ids(self.seed):
+            for name, data in iter_seed_files(self.seed, project_id):
+                self.client.upload(name, data)
+
+    def ensure_seeded(self) -> None:
+        try:
+            if self._listed_project_ids():
+                return
+        except RecordError:
+            pass
+        self._copy_packaged_seeds()
+
+    def project_ids(self) -> list[str]:
+        self.ensure_seeded()
+        return self._listed_project_ids()
 
     def projects(self):
         choices = []
@@ -155,20 +182,13 @@ class BlobWorkspace:
         self.client.upload(f"{UPLOAD_PREFIX}{request_id}/{safe}", data)
 
     def reset(self) -> None:
-        """Copy the seed over project blobs that are already in the container."""
-        existing = set(self.project_ids())
-        for project_id in existing:
-            source = self.seed / project_id
-            if not source.is_dir():
-                continue
-            for path in source.rglob("*"):
-                if not path.is_file():
-                    continue
-                relative = path.relative_to(source)
-                if any(part.startswith(".") or part == "__pycache__" for part in relative.parts):
-                    continue
-                self.client.upload(f"{project_id}/{relative.as_posix()}", path.read_bytes())
-        for name in list(self.client.list_names()):
+        """Copy packaged seeds into the live container and drop uploads/requests."""
+        self._copy_packaged_seeds()
+        try:
+            names = list(self.client.list_names())
+        except Exception as exc:
+            raise RecordError("Could not list project folders in Azure Blob Storage.") from exc
+        for name in names:
             if name.startswith(UPLOAD_PREFIX) or name == REQUESTS_BLOB:
                 self.client.delete(name)
 
@@ -230,6 +250,10 @@ def azure_container(connection: str, container: str):
         ) from exc
     service = BlobServiceClient.from_connection_string(connection)
     container_client = service.get_container_client(container)
+    try:
+        container_client.create_container()
+    except Exception:
+        pass
 
     class _Container:
         def list_names(self) -> list[str]:

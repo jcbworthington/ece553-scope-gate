@@ -32,6 +32,30 @@ def locate_seed_root() -> Path:
     return SEED_ROOT
 
 
+def packaged_project_ids(root: Path | None = None) -> list[str]:
+    folder = root or locate_seed_root()
+    if not folder.is_dir():
+        return []
+    return sorted(
+        path.name
+        for path in folder.iterdir()
+        if path.is_dir() and not path.name.startswith(".")
+    )
+
+
+def iter_seed_files(root: Path, project_id: str):
+    source = root / project_id
+    if not source.is_dir():
+        return
+    for path in source.rglob("*"):
+        if not path.is_file():
+            continue
+        relative = path.relative_to(source)
+        if any(part.startswith(".") or part == "__pycache__" for part in relative.parts):
+            continue
+        yield f"{project_id}/{relative.as_posix()}", path.read_bytes()
+
+
 def _read_folder(folder: Path) -> list[ProjectFile]:
     if not folder.is_dir():
         raise RecordError(f"Project folder not found: {folder}")

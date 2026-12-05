@@ -145,7 +145,7 @@ def test_decision_updates_only_that_readme_blob_and_reset_restores_the_seed(clie
     assert "lab-room-booking/README.md" in blobs.blobs
 
 
-def test_reset_does_not_create_a_project_that_was_not_placed(monkeypatch, tmp_path: Path):
+def test_reset_copies_packaged_seeds_into_the_blob_store(monkeypatch, tmp_path: Path):
     blobs = seed_blobs("equipment-checkout")
     blobs.upload("uploads/old/note.txt", b"hello")
     app = create_app(
@@ -160,8 +160,32 @@ def test_reset_does_not_create_a_project_that_was_not_placed(monkeypatch, tmp_pa
         raise AssertionError("reset does not judge a request")
 
     monkeypatch.setattr("scopegate.web.judge_request", fake)
-    app.test_client().post("/reset")
+    reset = app.test_client().post("/reset")
+    assert reset.status_code == 302
     names = set(blobs.list_names())
     assert "equipment-checkout/README.md" in names
-    assert "lab-room-booking/README.md" not in names
+    assert "lab-room-booking/README.md" in names
     assert not any(name.startswith("uploads/") for name in names)
+    home = app.test_client().get("/")
+    body = home.get_data(as_text=True)
+    assert 'value="equipment-checkout"' in body
+    assert 'value="lab-room-booking"' in body
+
+
+def test_empty_blob_store_is_seeded_on_first_list(tmp_path: Path, monkeypatch):
+    monkeypatch.delenv("APP_DEBUG", raising=False)
+    blobs = MemoryBlobs()
+    app = create_app(
+        seed_root=SEED_ROOT,
+        working_root=tmp_path / "local",
+        connection_string="fake-connection-not-used",
+        blob_client=blobs,
+        cache_root=tmp_path / "cache",
+    )
+    page = app.test_client().get("/")
+    body = page.get_data(as_text=True)
+    assert page.status_code == 200
+    assert 'value="equipment-checkout"' in body
+    assert 'value="lab-room-booking"' in body
+    assert "equipment-checkout/README.md" in blobs.blobs
+    assert "lab-room-booking/README.md" in blobs.blobs
