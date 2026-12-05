@@ -219,6 +219,23 @@ def test_accept_rejected_draft_tells_the_client(client, working, monkeypatch):
     assert saved.decision_log[-1].date_moved is False
 
 
+def test_missing_draft_stays_on_the_developer_page(client):
+    missing = client.post(
+        "/decisions",
+        data={"request_id": "does-not-exist", "action": "accept"},
+    )
+    assert missing.status_code == 400
+    body = missing.get_data(as_text=True)
+    assert "no longer waiting" in body
+    assert "Review a request" in body
+
+
+def test_get_decisions_returns_to_the_developer_page(client):
+    page = client.get("/decisions")
+    assert page.status_code == 302
+    assert page.headers["Location"].endswith("/developer")
+
+
 def test_reset_restores_the_hand_placed_folders(client, working, monkeypatch):
     seed_text = (SEED_ROOT / "equipment-checkout" / "README.md").read_text(encoding="utf-8")
 
