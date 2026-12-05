@@ -28,6 +28,18 @@ STATUS_LABELS = {
     "in_review": "In review",
     "decided": "Decided",
 }
+REQUIREMENT_STATUS_LABELS = {
+    "not_started": "Not started",
+    "in_progress": "In progress",
+    "done": "Done",
+}
+OUTCOME_LABELS = {
+    "same_need": "Same need",
+    "new_feature": "New feature",
+    "need_changed": "Need changed",
+    "rejected": "Rejected",
+    "not_clear": "Not clear",
+}
 
 
 def _debug_enabled() -> bool:
@@ -120,7 +132,7 @@ def create_app(
     @app.route("/", methods=["GET"])
     def client_page():
         try:
-            listed = projects()
+            listed = [_project_card(item) for item in projects()]
             rows = _client_rows(workspace().requests())
             error = None
         except (RecordError, OSError) as exc:
@@ -253,7 +265,7 @@ def create_app(
         return (
             render_template(
                 "client.html",
-                projects=projects(),
+                projects=[_project_card(item) for item in projects()],
                 requests=_client_rows(workspace().requests()),
                 form_error=message,
             ),
@@ -292,6 +304,36 @@ def _draft_dict(draft) -> dict:
         "reason": draft.reason,
         "date_moved": draft.date_moved,
         "message": draft.message,
+    }
+
+
+def _project_card(project) -> dict:
+    """README fields the client can see. Source files stay off the page."""
+    return {
+        "id": project.id,
+        "name": project.name,
+        "original_need": project.original_need,
+        "due_date": project.due_date.isoformat(),
+        "requirements": [
+            {
+                "id": item.id,
+                "statement": item.statement,
+                "status": item.status.value,
+                "status_label": REQUIREMENT_STATUS_LABELS[item.status.value],
+            }
+            for item in project.requirements
+        ],
+        "out_of_scope": list(project.out_of_scope),
+        "decisions": [
+            {
+                "summary": item.request_summary,
+                "outcome": item.outcome.value,
+                "outcome_label": OUTCOME_LABELS[item.outcome.value],
+                "date_moved": item.date_moved,
+                "note": item.note,
+            }
+            for item in project.decision_log
+        ],
     }
 
 
