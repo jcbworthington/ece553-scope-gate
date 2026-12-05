@@ -183,6 +183,42 @@ def test_override_uses_the_developers_outcome(client, working, monkeypatch):
     assert saved.decision_log[-1].date_moved is False
 
 
+def test_accept_rejected_draft_tells_the_client(client, working, monkeypatch):
+    def fake(project_id, request_text, *, root=None, client=None):
+        return Draft(
+            project_id=project_id,
+            outcome=Outcome.REJECTED,
+            complexity=Complexity.HIGH,
+            quotes=("Students reserve equipment",),
+            reason="Playing a game is unrelated to equipment checkout.",
+            date_moved=False,
+            message="This is not something we can do in this project.",
+        )
+
+    monkeypatch.setattr("scopegate.web.judge_request", fake)
+    client.post(
+        "/requests",
+        data={
+            "project_id": "equipment-checkout",
+            "request": "I want the checkout machine to play minecraft",
+        },
+    )
+    developer = client.get("/developer").get_data(as_text=True)
+    assert "rejected" in developer
+    assert "Rejected" in developer
+    request_id = developer.split('name="request_id" value="', 1)[1].split('"', 1)[0]
+    client.post(
+        "/decisions",
+        data={"request_id": request_id, "action": "accept", "note": "Not this product."},
+    )
+    page = client.get("/").get_data(as_text=True)
+    assert "This is not something we can do in this project." in page
+    assert "Not this product." in page
+    saved = load_project(working / "equipment-checkout")
+    assert saved.decision_log[-1].outcome is Outcome.REJECTED
+    assert saved.decision_log[-1].date_moved is False
+
+
 def test_reset_restores_the_hand_placed_folders(client, working, monkeypatch):
     seed_text = (SEED_ROOT / "equipment-checkout" / "README.md").read_text(encoding="utf-8")
 

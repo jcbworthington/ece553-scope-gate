@@ -203,7 +203,9 @@ def create_app(
         try:
             outcome = Outcome(draft["outcome"] if action == "accept" else request.form.get("outcome", ""))
         except ValueError:
-            return _developer_error("Choose same need, a new feature, or a changed need.")
+            return _developer_error(
+                "Choose same need, a new feature, a changed need, or a rejection."
+            )
         project = store.project_for_rule(row["project_id"])
         if action == "accept":
             date_moved = bool(draft["date_moved"])
