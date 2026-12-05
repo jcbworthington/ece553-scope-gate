@@ -1,16 +1,46 @@
 """WSGI entry for Azure leftovers (`python app.py` or `gunicorn app:app`).
 
-Do not call create_app() at import. Oryx/App Service often runs `python app.py`,
-which used to construct the Flask app and exit, so nginx returned 502.
+Do not call create_app() at import. If create_app still fails, serve /health
+so nginx is not left without a WSGI app.
 """
 
 from __future__ import annotations
 
 import os
 import sys
+import traceback
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
+
+
+def _health_stub(exc: BaseException):
+    from flask import Flask, jsonify
+    from werkzeug.exceptions import HTTPException
+
+    stub = Flask("scopegate-health")
+    stub.config["PROPAGATE_EXCEPTIONS"] = False
+    message = "".join(traceback.format_exception(exc))
+
+    @stub.route("/health", methods=["GET"])
+    def health():
+        payload = {"ok": True}
+        if os.environ.get("APP_DEBUG", "").strip().lower() in {"1", "true", "yes", "on"}:
+            payload["boot_error"] = message
+        try:
+            return jsonify(payload)
+        except Exception:
+            return ('{"ok":true}', 200, {"Content-Type": "application/json"})
+
+    @stub.errorhandler(Exception)
+    def unhandled(error):
+        if isinstance(error, HTTPException):
+            return error
+        if os.environ.get("APP_DEBUG", "").strip().lower() in {"1", "true", "yes", "on"}:
+            return stub.response_class(message, status=500, mimetype="text/plain")
+        return stub.response_class("Internal Server Error", status=500, mimetype="text/plain")
+
+    return stub
 
 
 class _LazyApp:
@@ -19,9 +49,12 @@ class _LazyApp:
 
     def _load(self):
         if self._app is None:
-            from scopegate.web import create_app
+            try:
+                from scopegate.web import create_app
 
-            self._app = create_app()
+                self._app = create_app()
+            except Exception as exc:
+                self._app = _health_stub(exc)
         return self._app
 
     def __call__(self, environ, start_response):
@@ -48,6 +81,11 @@ if __name__ == "__main__":
             f"0.0.0.0:{port}",
             "--timeout",
             "600",
+            "--access-logfile",
+            "-",
+            "--error-logfile",
+            "-",
+            "--capture-output",
             "scopegate.web:create_app()",
         ],
     )

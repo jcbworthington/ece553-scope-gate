@@ -14,7 +14,6 @@ from scopegate.model import (
     client_message,
     completion_date_moves,
 )
-from scopegate.prompt import Draft, judge_request
 from scopegate.seed import SEED_ROOT, load_project, load_seed
 
 __all__ = [
@@ -36,3 +35,11 @@ __all__ = [
     "load_project",
     "load_seed",
 ]
+
+
+def __getattr__(name: str):
+    if name in {"Draft", "judge_request"}:
+        from scopegate.prompt import Draft, judge_request
+
+        return {"Draft": Draft, "judge_request": judge_request}[name]
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
