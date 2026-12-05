@@ -23,6 +23,7 @@ class Outcome(str, Enum):
     SAME_NEED = "same_need"
     NEW_FEATURE = "new_feature"
     NEED_CHANGED = "need_changed"
+    REJECTED = "rejected"
 
 
 class Complexity(str, Enum):
@@ -42,6 +43,7 @@ CLIENT_MESSAGE = {
     (Outcome.NEED_CHANGED, False): (
         "This changes what the project is for. We should agree on the new need first."
     ),
+    (Outcome.REJECTED, False): "This is not something we can do in this project.",
 }
 
 
@@ -198,10 +200,13 @@ def affects_current_date(
     """The current due date moves only for the same need, and only when the band says so.
 
     A new feature waits until after delivery. A changed need stops work until
-    the agreement is rewritten. Neither one slides the date already set.
+    the agreement is rewritten. A rejection is not taken. None of those slide
+    the date already set.
     """
     if not isinstance(outcome, Outcome):
-        raise RecordError("outcome must be same_need, new_feature, or need_changed.")
+        raise RecordError(
+            "outcome must be same_need, new_feature, need_changed, or rejected."
+        )
     if outcome is not Outcome.SAME_NEED:
         return False
     return completion_date_moves(project, complexity)

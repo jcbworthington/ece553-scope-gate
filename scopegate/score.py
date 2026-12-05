@@ -62,7 +62,7 @@ def label_from_dict(data: object) -> Label:
         outcome = Outcome(data["outcome"])
     except ValueError as exc:
         raise RecordError(
-            "label outcome must be same_need, new_feature, or need_changed."
+            "label outcome must be same_need, new_feature, need_changed, or rejected."
         ) from exc
     try:
         complexity = Complexity(data["complexity"])

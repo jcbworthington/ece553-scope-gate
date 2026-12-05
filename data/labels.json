@@ -77,6 +77,13 @@
       "request": "The confirmation email should name the room and the time.",
       "outcome": "same_need",
       "complexity": "low"
+    },
+    {
+      "id": "checkout-play-minecraft",
+      "project_id": "equipment-checkout",
+      "request": "I want the checkout machine to play minecraft",
+      "outcome": "rejected",
+      "complexity": "high"
     }
   ]
 }

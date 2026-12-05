@@ -76,6 +76,7 @@ def test_only_the_same_need_can_move_the_current_date(projects):
     assert affects_current_date(checkout, Outcome.SAME_NEED, Complexity.LOW) is False
     assert affects_current_date(checkout, Outcome.NEW_FEATURE, Complexity.HIGH) is False
     assert affects_current_date(checkout, Outcome.NEED_CHANGED, Complexity.HIGH) is False
+    assert affects_current_date(checkout, Outcome.REJECTED, Complexity.HIGH) is False
 
 
 def test_client_messages_match_the_four_outcomes():
@@ -91,8 +92,13 @@ def test_client_messages_match_the_four_outcomes():
     assert client_message(Outcome.NEED_CHANGED, False) == (
         "This changes what the project is for. We should agree on the new need first."
     )
+    assert client_message(Outcome.REJECTED, False) == (
+        "This is not something we can do in this project."
+    )
     with pytest.raises(RecordError):
         client_message(Outcome.NEW_FEATURE, True)
+    with pytest.raises(RecordError):
+        client_message(Outcome.REJECTED, True)
 
 
 def test_loading_the_seed_twice_is_the_same_record():
