@@ -58,7 +58,7 @@ Client request:
 Project files:
 {project.prompt_text()}
 Reply with one JSON object and no other text. Use exactly these keys:
-- outcome: same_need, new_feature, need_changed, or rejected
+- outcome: same_need, new_feature, need_changed, rejected, or not_clear
 - complexity: low, medium, or high
 - quotes: an array of short excerpts copied from the project files
 - reason: one sentence
@@ -68,6 +68,7 @@ Choose outcome this way:
 - new_feature: extra work in the same product that could wait until after delivery, including items already listed as out of scope.
 - need_changed: the request replaces what the project is for.
 - rejected: the request does not belong in this product at all, now or later. Unrelated work is rejected, not a new feature.
+- not_clear: the request is too vague to compare to the original need, the requirements, or out of scope (for example "make it good" or "make it better"). Do not guess. Use an empty quotes array.
 
 Do not invent a due date. Do not add a date, a buffer, or any other key.
 """
@@ -117,7 +118,7 @@ def parse_reply(text: str, project: Project) -> Draft:
         outcome = Outcome(data["outcome"])
     except ValueError as exc:
         raise PromptError(
-            "outcome must be same_need, new_feature, need_changed, or rejected."
+            "outcome must be same_need, new_feature, need_changed, rejected, or not_clear."
         ) from exc
     try:
         complexity = Complexity(data["complexity"])
@@ -125,13 +126,19 @@ def parse_reply(text: str, project: Project) -> Draft:
         raise PromptError("complexity must be low, medium, or high.") from exc
 
     quotes = data["quotes"]
-    if not isinstance(quotes, list) or not quotes:
-        raise PromptError("quotes must be a non-empty list of strings from the project folder.")
-    if not all(isinstance(quote, str) and quote.strip() for quote in quotes):
-        raise PromptError("quotes must be a non-empty list of strings from the project folder.")
-    missing = [quote for quote in quotes if quote not in pasted]
-    if missing:
-        raise PromptError("A quote is not in the project folder.")
+    if not isinstance(quotes, list) or not all(isinstance(quote, str) for quote in quotes):
+        raise PromptError("quotes must be a list of strings from the project folder.")
+    in_folder = [quote for quote in quotes if quote.strip() and quote in pasted]
+    if outcome is Outcome.NOT_CLEAR:
+        quotes = in_folder
+    else:
+        if not quotes or not all(quote.strip() for quote in quotes):
+            raise PromptError(
+                "quotes must be a non-empty list of strings from the project folder."
+            )
+        if len(in_folder) != len([quote for quote in quotes if quote.strip()]):
+            raise PromptError("A quote is not in the project folder.")
+        quotes = in_folder
 
     reason = data["reason"]
     if not isinstance(reason, str) or not reason.strip():
