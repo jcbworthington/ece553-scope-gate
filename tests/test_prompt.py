@@ -46,6 +46,8 @@ def test_message_pastes_only_the_selected_folder(checkout, booking):
     assert "Put the item name in the reminder email." in message
     assert "rejected" in message
     assert "Unrelated work is rejected" in message
+    assert "not_clear" in message
+    assert "make it good" in message
     assert booking.prompt_text() not in message
     assert "app/reminders.py" in message
     assert "app/availability.py" not in message
@@ -102,6 +104,32 @@ def test_parse_applies_the_date_rule(checkout, booking):
     assert refused.outcome is Outcome.REJECTED
     assert refused.date_moved is False
     assert refused.message == "This is not something we can do in this project."
+
+    unclear = parse_reply(
+        reply(
+            outcome="not_clear",
+            complexity="low",
+            quotes=[],
+            reason="The request does not say what to change.",
+        ),
+        checkout,
+    )
+    assert unclear.outcome is Outcome.NOT_CLEAR
+    assert unclear.quotes == ()
+    assert unclear.date_moved is False
+    assert unclear.message == "The request is not clear enough to decide."
+
+    guessed = parse_reply(
+        reply(
+            outcome="not_clear",
+            complexity="low",
+            quotes=["This sentence is not in the folder."],
+            reason="The request does not say what to change.",
+        ),
+        checkout,
+    )
+    assert guessed.outcome is Outcome.NOT_CLEAR
+    assert guessed.quotes == ()
 
 
 def test_quote_outside_the_folder_is_invalid(checkout):

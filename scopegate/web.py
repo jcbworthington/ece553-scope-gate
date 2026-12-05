@@ -209,7 +209,7 @@ def create_app(
             outcome = Outcome(draft["outcome"] if action == "accept" else request.form.get("outcome", ""))
         except ValueError:
             return _developer_error(
-                "Choose same need, a new feature, a changed need, or a rejection."
+                "Choose same need, a new feature, a changed need, a rejection, or not clear."
             )
         project = store.project_for_rule(row["project_id"])
         if action == "accept":

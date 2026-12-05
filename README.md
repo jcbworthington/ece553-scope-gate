@@ -33,7 +33,7 @@ The date rule lives in `scopegate/model.py` and does not call a model. It uses `
 - High complexity moves the completion date.
 - Medium complexity moves it when `buffer_days` is below that project’s `small_buffer_days`.
 - Low complexity leaves the date where it is.
-- A new feature, a changed need, or a rejection does not slide the current date.
+- A new feature, a changed need, a rejection, or an unclear request does not slide the current date.
 
 Equipment checkout has 10 buffer days, so a medium request stays on the date. Lab room booking has 4, so the same band moves its date.
 

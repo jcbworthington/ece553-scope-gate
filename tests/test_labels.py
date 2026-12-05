@@ -52,6 +52,11 @@ def test_required_cases_and_the_sentence_that_differs(by_id):
     assert refused.outcome is Outcome.REJECTED
     assert refused.complexity is Complexity.HIGH
 
+    vague = by_id["checkout-make-it-good"]
+    assert vague.request == "make it good"
+    assert vague.outcome is Outcome.NOT_CLEAR
+    assert vague.complexity is Complexity.LOW
+
     same_sentence = [
         item
         for item in by_id.values()

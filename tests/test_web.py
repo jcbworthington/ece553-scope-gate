@@ -219,6 +219,38 @@ def test_accept_rejected_draft_tells_the_client(client, working, monkeypatch):
     assert saved.decision_log[-1].date_moved is False
 
 
+def test_accept_not_clear_draft_tells_the_client(client, working, monkeypatch):
+    def fake(project_id, request_text, *, root=None, client=None):
+        return Draft(
+            project_id=project_id,
+            outcome=Outcome.NOT_CLEAR,
+            complexity=Complexity.LOW,
+            quotes=(),
+            reason="The request does not say what to change.",
+            date_moved=False,
+            message="The request is not clear enough to decide.",
+        )
+
+    monkeypatch.setattr("scopegate.web.judge_request", fake)
+    client.post(
+        "/requests",
+        data={"project_id": "equipment-checkout", "request": "make it good"},
+    )
+    developer = client.get("/developer").get_data(as_text=True)
+    assert "not_clear" in developer
+    assert "Not clear" in developer
+    request_id = developer.split('name="request_id" value="', 1)[1].split('"', 1)[0]
+    client.post(
+        "/decisions",
+        data={"request_id": request_id, "action": "accept", "note": "Ask what good means."},
+    )
+    page = client.get("/").get_data(as_text=True)
+    assert "The request is not clear enough to decide." in page
+    saved = load_project(working / "equipment-checkout")
+    assert saved.decision_log[-1].outcome is Outcome.NOT_CLEAR
+    assert saved.decision_log[-1].date_moved is False
+
+
 def test_missing_draft_stays_on_the_developer_page(client):
     missing = client.post(
         "/decisions",

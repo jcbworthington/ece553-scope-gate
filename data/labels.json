@@ -84,6 +84,13 @@
       "request": "I want the checkout machine to play minecraft",
       "outcome": "rejected",
       "complexity": "high"
+    },
+    {
+      "id": "checkout-make-it-good",
+      "project_id": "equipment-checkout",
+      "request": "make it good",
+      "outcome": "not_clear",
+      "complexity": "low"
     }
   ]
 }

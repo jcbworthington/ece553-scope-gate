@@ -213,10 +213,12 @@
           </div>
         </div>
         <p>{{ row.draft.reason }}</p>
+        {% if row.draft.quotes %}
         <h3>Quotes</h3>
         {% for quote in row.draft.quotes %}
           <blockquote>{{ quote }}</blockquote>
         {% endfor %}
+        {% endif %}
         <form method="post" action="{{ url_for('record') }}">
           <input type="hidden" name="request_id" value="{{ row.id }}">
           <label>Note to the client <input name="note" type="text"></label>
@@ -228,6 +230,7 @@
                 <option value="new_feature">New feature</option>
                 <option value="need_changed">Need changed</option>
                 <option value="rejected">Rejected</option>
+                <option value="not_clear">Not clear</option>
               </select>
             </label>
             <button class="secondary" name="action" value="override" type="submit">Record override</button>
