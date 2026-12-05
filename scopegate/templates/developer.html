@@ -4,23 +4,191 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Review a request</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet">
   <style>
-    body { margin: 0; font-family: Calibri, sans-serif; color: #1f2933; background: #f4f7f8; }
-    main { max-width: 48rem; margin: 0 auto; padding: 2rem 1.25rem 3rem; }
-    h1 { color: #1b3a4b; font-size: 1.8rem; margin: 0 0 1rem; }
-    article, .error { background: white; border: 1px solid #d5dee2; border-radius: 8px; padding: 1rem 1.1rem; margin-bottom: 1rem; }
-    .error { background: #fff4f4; border-color: #e3b4b4; }
-    blockquote { margin-left: 0; }
-    button { background: #1f6f6a; color: white; border: 0; border-radius: 6px; padding: 0.5rem 0.8rem; }
-    button.secondary { background: white; color: #1f6f6a; border: 1px solid #1f6f6a; }
-    label { display: block; margin: 0.6rem 0; }
-    a { color: #1f6f6a; }
+    :root {
+      --navy: #0c2340;
+      --gold: #b38a2e;
+      --gold-soft: #d4c49a;
+      --slate: #e7edf2;
+      --paper: #fffdf8;
+      --rule: #c5d0d8;
+      --ink: #1c1917;
+      --muted: #4e5963;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; }
+    body {
+      font-family: "Source Sans 3", Calibri, "Segoe UI", sans-serif;
+      color: var(--ink);
+      background: var(--slate);
+      font-size: 15px;
+      line-height: 1.45;
+    }
+    .masthead {
+      background: var(--navy);
+      color: #f7f1e4;
+      border-bottom: 4px solid var(--gold);
+    }
+    .masthead-inner {
+      max-width: 48rem;
+      margin: 0 auto;
+      padding: 0.7rem 1.35rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+    .brand { display: flex; align-items: center; gap: 0.65rem; min-width: 0; }
+    .brand-text { display: flex; flex-direction: column; line-height: 1.1; }
+    .name {
+      font-family: "Source Serif 4", Georgia, serif;
+      font-size: 1.05rem;
+      font-weight: 600;
+    }
+    .systems {
+      font-size: 0.62rem;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--gold-soft);
+      margin-top: 0.12rem;
+    }
+    .product {
+      font-size: 0.78rem;
+      color: var(--gold-soft);
+      letter-spacing: 0.02em;
+      padding-left: 0.75rem;
+      margin-left: 0.15rem;
+      border-left: 1px solid #3a5470;
+      white-space: nowrap;
+    }
+    .role {
+      font-size: 0.78rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #e6d7a8;
+      flex-shrink: 0;
+    }
+    main { max-width: 48rem; margin: 0 auto; padding: 1.6rem 1.35rem 2.8rem; }
+    .lede {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 1.1rem;
+    }
+    h1 {
+      font-family: "Source Serif 4", Georgia, serif;
+      font-size: 1.85rem;
+      line-height: 1.15;
+      color: var(--navy);
+      margin: 0;
+    }
+    a { color: var(--navy); font-weight: 600; }
+    article {
+      background: var(--paper);
+      border: 1px solid var(--rule);
+      border-left: 6px solid var(--navy);
+      padding: 1rem 1.15rem 1.15rem;
+      margin-bottom: 1rem;
+    }
+    .error {
+      background: #f8ece8;
+      border: 1px solid #c45c4a;
+      padding: 0.7rem 0.9rem;
+      margin-bottom: 1rem;
+    }
+    h2 {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--navy);
+      border-bottom: 1px solid var(--rule);
+      padding-bottom: 0.3rem;
+      margin: 1.05rem 0 0.55rem;
+    }
+    h2:first-child { margin-top: 0; }
+    h3 {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin: 0.85rem 0 0.4rem;
+    }
+    .meta {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 0.55rem 0.8rem;
+      background: #f3f0e8;
+      border: 1px solid var(--rule);
+      padding: 0.65rem 0.75rem;
+      margin: 0.4rem 0 0.7rem;
+    }
+    .meta span {
+      display: block;
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .meta p { margin: 0.15rem 0 0; font-weight: 600; color: var(--navy); }
+    blockquote {
+      margin: 0 0 0.4rem;
+      padding: 0.45rem 0.7rem;
+      border-left: 3px solid var(--gold);
+      background: #f7f3ea;
+      font-size: 0.95rem;
+    }
+    label { display: block; margin: 0.7rem 0; font-weight: 600; color: var(--navy); }
+    input[type=text], select {
+      width: 100%;
+      margin-top: 0.3rem;
+      font: inherit;
+      border: 1px solid #c5d0d8;
+      padding: 0.4rem 0.5rem;
+      background: #fff;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: end;
+      gap: 0.7rem 1rem;
+      margin-top: 0.4rem;
+    }
+    .actions label { flex: 1 1 14rem; margin: 0; }
+    button {
+      background: var(--navy);
+      color: #f7f1e4;
+      border: 0;
+      padding: 0.5rem 0.9rem;
+      font: inherit;
+      font-weight: 700;
+    }
+    button.secondary {
+      background: #fff;
+      color: var(--navy);
+      border: 1px solid var(--navy);
+    }
+    .reset-wrap { margin-top: 0.4rem; }
   </style>
 </head>
 <body>
+  <header class="masthead">
+    <div class="masthead-inner">
+      {% include "_lockup.html" %}
+      <div class="role">Staff review</div>
+    </div>
+  </header>
   <main>
-    <h1>Review a request</h1>
-    <p><a href="{{ url_for('client_page') }}">Client page</a></p>
+    <div class="lede">
+      <h1>Review a request</h1>
+      <a href="{{ url_for('client_page') }}">Client page</a>
+    </div>
     {% if form_error %}
       <p class="error">{{ form_error }}</p>
     {% endif %}
@@ -30,9 +198,20 @@
         <p><strong>{{ row.project_id }}</strong></p>
         <p>{{ row.text }}</p>
         <h2>Draft</h2>
-        <p>Outcome: {{ row.draft.outcome }}</p>
-        <p>Complexity: {{ row.draft.complexity }}</p>
-        <p>Date rule: {% if row.draft.date_moved %}Completion date moves{% else %}Completion date holds{% endif %}</p>
+        <div class="meta">
+          <div>
+            <span>Outcome</span>
+            <p>{{ row.draft.outcome }}</p>
+          </div>
+          <div>
+            <span>Complexity</span>
+            <p>{{ row.draft.complexity }}</p>
+          </div>
+          <div>
+            <span>Date rule</span>
+            <p>{% if row.draft.date_moved %}Completion date moves{% else %}Completion date holds{% endif %}</p>
+          </div>
+        </div>
         <p>{{ row.draft.reason }}</p>
         <h3>Quotes</h3>
         {% for quote in row.draft.quotes %}
@@ -41,21 +220,23 @@
         <form method="post" action="{{ url_for('record') }}">
           <input type="hidden" name="request_id" value="{{ row.id }}">
           <label>Note to the client <input name="note" type="text"></label>
-          <button name="action" value="accept" type="submit">Accept draft</button>
-          <label>Override
-            <select name="outcome">
-              <option value="same_need">Same need</option>
-              <option value="new_feature">New feature</option>
-              <option value="need_changed">Need changed</option>
-            </select>
-          </label>
-          <button class="secondary" name="action" value="override" type="submit">Record override</button>
+          <div class="actions">
+            <button name="action" value="accept" type="submit">Accept draft</button>
+            <label>Override
+              <select name="outcome">
+                <option value="same_need">Same need</option>
+                <option value="new_feature">New feature</option>
+                <option value="need_changed">Need changed</option>
+              </select>
+            </label>
+            <button class="secondary" name="action" value="override" type="submit">Record override</button>
+          </div>
         </form>
       </article>
     {% else %}
       <p>No drafts waiting.</p>
     {% endfor %}
-    <form method="post" action="{{ url_for('reset') }}">
+    <form class="reset-wrap" method="post" action="{{ url_for('reset') }}">
       <button class="secondary" type="submit">Reset demo</button>
     </form>
   </main>
