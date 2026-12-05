@@ -14,7 +14,7 @@ import traceback
 import uuid
 from pathlib import Path
 
-from flask import Flask, abort, jsonify, redirect, render_template, request, url_for
+from flask import Flask, jsonify, redirect, render_template, request, url_for
 from werkzeug.exceptions import HTTPException
 
 from scopegate.model import Outcome, RecordError, affects_current_date
@@ -187,8 +187,10 @@ def create_app(
             form_error=error,
         )
 
-    @app.route("/decisions", methods=["POST"])
+    @app.route("/decisions", methods=["GET", "POST"])
     def record():
+        if request.method == "GET":
+            return redirect(url_for("developer_page"))
         store = workspace()
         request_id = request.form.get("request_id", "").strip()
         action = request.form.get("action", "")
@@ -198,7 +200,10 @@ def create_app(
         rows = store.requests()
         row = next((item for item in rows if item.get("id") == request_id), None)
         if row is None or row.get("status") != "in_review" or not row.get("draft"):
-            abort(404)
+            return _developer_error(
+                "That draft is no longer waiting. It may already have been recorded, "
+                "or the demo was reset."
+            )
         draft = row["draft"]
         try:
             outcome = Outcome(draft["outcome"] if action == "accept" else request.form.get("outcome", ""))
