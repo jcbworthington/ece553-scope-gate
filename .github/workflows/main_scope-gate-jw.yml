@@ -36,6 +36,7 @@ jobs:
         run: |
           test -f data/projects/equipment-checkout/README.md
           test -f data/projects/lab-room-booking/README.md
+          test -f data/projects/staff-directory/README.md
                 
       # By default, when you enable GitHub CI/CD integration through the Azure portal, the platform automatically sets the SCM_DO_BUILD_DURING_DEPLOYMENT application setting to true. This triggers the use of Oryx, a build engine that handles application compilation and dependency installation (e.g., pip install) directly on the platform during deployment. Hence, we exclude the antenv virtual environment directory from the deployment artifact to reduce the payload size. 
       - name: Upload artifact for deployment jobs
@@ -68,6 +69,7 @@ jobs:
         run: |
           test -f data/projects/equipment-checkout/README.md
           test -f data/projects/lab-room-booking/README.md
+          test -f data/projects/staff-directory/README.md
 
       # upload-artifact can drop the executable bit; bash startup.sh still runs it.
       - name: Keep startup.sh executable

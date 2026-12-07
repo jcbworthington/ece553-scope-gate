@@ -23,7 +23,7 @@ def by_id(labels):
 def test_labels_were_written_before_any_scored_run(labels):
     assert len(labels) >= 10
     projects = {item.project_id for item in labels}
-    assert projects == {"equipment-checkout", "lab-room-booking"}
+    assert projects == {"equipment-checkout", "lab-room-booking", "staff-directory"}
     raw = json.loads((SEED_ROOT.parent.parent / "data" / "labels.json").read_text(encoding="utf-8"))
     assert raw["written_before_model_call"] is True
     for row in raw["labels"]:
@@ -65,6 +65,7 @@ def test_required_cases_and_the_sentence_that_differs(by_id):
     assert {item.project_id for item in same_sentence} == {
         "equipment-checkout",
         "lab-room-booking",
+        "staff-directory",
     }
     assert len({item.outcome for item in same_sentence}) == 2
 

@@ -65,6 +65,7 @@ def test_unset_connection_string_keeps_the_local_working_copy(tmp_path: Path, mo
     body = page.get_data(as_text=True)
     assert 'value="equipment-checkout"' in body
     assert 'value="lab-room-booking"' in body
+    assert 'value="staff-directory"' in body
     assert (local / "equipment-checkout" / "README.md").is_file()
     assert called["list"] == 0
     assert "fake-connection" not in body
@@ -90,6 +91,7 @@ def test_dropdown_reads_hand_placed_blobs_and_judge_sees_one_folder(client, blob
     monkeypatch.setattr("scopegate.web.judge_request", fake)
     page = client.get("/")
     assert 'value="equipment-checkout"' in page.get_data(as_text=True)
+    assert 'value="staff-directory"' in page.get_data(as_text=True)
     assert "fake-connection-not-used" not in page.get_data(as_text=True)
     blobs.downloads = []
     posted = client.post(
@@ -143,6 +145,23 @@ def test_decision_updates_only_that_readme_blob_and_reset_restores_the_seed(clie
     assert "requests.json" not in blobs.blobs
     assert not any(name.startswith("uploads/") for name in blobs.blobs)
     assert "lab-room-booking/README.md" in blobs.blobs
+    assert "staff-directory/README.md" in blobs.blobs
+
+
+def test_missing_packaged_seed_is_uploaded_without_clobbering(tmp_path: Path):
+    blobs = seed_blobs("equipment-checkout", "lab-room-booking")
+    original = blobs.blobs["equipment-checkout/README.md"]
+    app = create_app(
+        seed_root=SEED_ROOT,
+        working_root=tmp_path / "local",
+        connection_string="fake-connection-not-used",
+        blob_client=blobs,
+        cache_root=tmp_path / "cache",
+    )
+    body = app.test_client().get("/").get_data(as_text=True)
+    assert 'value="staff-directory"' in body
+    assert "staff-directory/README.md" in blobs.blobs
+    assert blobs.blobs["equipment-checkout/README.md"] == original
 
 
 def test_reset_copies_packaged_seeds_into_the_blob_store(monkeypatch, tmp_path: Path):
@@ -165,11 +184,13 @@ def test_reset_copies_packaged_seeds_into_the_blob_store(monkeypatch, tmp_path: 
     names = set(blobs.list_names())
     assert "equipment-checkout/README.md" in names
     assert "lab-room-booking/README.md" in names
+    assert "staff-directory/README.md" in names
     assert not any(name.startswith("uploads/") for name in names)
     home = app.test_client().get("/")
     body = home.get_data(as_text=True)
     assert 'value="equipment-checkout"' in body
     assert 'value="lab-room-booking"' in body
+    assert 'value="staff-directory"' in body
 
 
 def test_empty_blob_store_is_seeded_on_first_list(tmp_path: Path, monkeypatch):
@@ -187,5 +208,7 @@ def test_empty_blob_store_is_seeded_on_first_list(tmp_path: Path, monkeypatch):
     assert page.status_code == 200
     assert 'value="equipment-checkout"' in body
     assert 'value="lab-room-booking"' in body
+    assert 'value="staff-directory"' in body
     assert "equipment-checkout/README.md" in blobs.blobs
     assert "lab-room-booking/README.md" in blobs.blobs
+    assert "staff-directory/README.md" in blobs.blobs

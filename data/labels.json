@@ -91,6 +91,34 @@
       "request": "make it good",
       "outcome": "not_clear",
       "complexity": "low"
+    },
+    {
+      "id": "directory-search-last-name",
+      "project_id": "staff-directory",
+      "request": "Search staff by last name.",
+      "outcome": "same_need",
+      "complexity": "low"
+    },
+    {
+      "id": "directory-staff-photos",
+      "project_id": "staff-directory",
+      "request": "Add a photo to each staff card.",
+      "outcome": "new_feature",
+      "complexity": "medium"
+    },
+    {
+      "id": "directory-payroll",
+      "project_id": "staff-directory",
+      "request": "This should process payroll.",
+      "outcome": "need_changed",
+      "complexity": "high"
+    },
+    {
+      "id": "directory-reminder-item-name",
+      "project_id": "staff-directory",
+      "request": "Put the item name in the reminder email.",
+      "outcome": "new_feature",
+      "complexity": "low"
     }
   ]
 }

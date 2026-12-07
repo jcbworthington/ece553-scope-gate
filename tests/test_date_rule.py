@@ -25,21 +25,28 @@ def projects():
     return {project.id: project for project in loaded}
 
 
-def test_seed_has_two_projects_with_different_buffers(projects):
+def test_seed_projects_have_buffers_and_dates(projects):
     checkout = projects["equipment-checkout"]
     booking = projects["lab-room-booking"]
+    directory = projects["staff-directory"]
 
     assert checkout.buffer_days == 10
     assert checkout.small_buffer_days == 5
     assert booking.buffer_days == 4
     assert booking.small_buffer_days == 5
+    assert directory.buffer_days == 8
+    assert directory.small_buffer_days == 5
     assert checkout.decision_log == []
     assert booking.decision_log == []
+    assert directory.decision_log == []
     assert "reminder" in checkout.original_need
     assert "wish list" in " ".join(checkout.out_of_scope).lower()
     assert "lab room" in booking.original_need.lower()
+    assert "colleague" in directory.original_need
     assert checkout.due_date == date(2026, 12, 11)
     assert booking.due_date == date(2026, 12, 4)
+    assert directory.due_date == date(2026, 12, 18)
+    assert {item.status for item in directory.requirements} == {RequirementStatus.NOT_STARTED}
 
 
 def test_medium_depends_on_the_buffer(projects):

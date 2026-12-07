@@ -120,12 +120,16 @@ class BlobWorkspace:
                 self.client.upload(name, data)
 
     def ensure_seeded(self) -> None:
+        """Upload packaged seeds that are missing. Leave existing project blobs alone."""
         try:
-            if self._listed_project_ids():
-                return
+            existing = set(self._listed_project_ids())
         except RecordError:
-            pass
-        self._copy_packaged_seeds()
+            existing = set()
+        for project_id in packaged_project_ids(self.seed):
+            if project_id in existing:
+                continue
+            for name, data in iter_seed_files(self.seed, project_id):
+                self.client.upload(name, data)
 
     def project_ids(self) -> list[str]:
         self.ensure_seeded()

@@ -44,18 +44,17 @@ def ensure_working(seed: Path | None = None, dest: Path | None = None) -> Path:
         return _copy_seed(source, fallback)
 
 
-def _has_project_folders(folder: Path) -> bool:
-    try:
-        return folder.is_dir() and any(path.is_dir() for path in folder.iterdir())
-    except OSError:
-        return False
-
-
 def _copy_seed(source: Path, folder: Path) -> Path:
+    """Copy any packaged project folder that is not already in the working copy."""
     folder.parent.mkdir(parents=True, exist_ok=True)
-    if _has_project_folders(folder):
-        return folder
-    shutil.copytree(source, folder, dirs_exist_ok=True)
+    folder.mkdir(parents=True, exist_ok=True)
+    for child in sorted(source.iterdir()):
+        if not child.is_dir() or child.name.startswith("."):
+            continue
+        dest = folder / child.name
+        if dest.exists():
+            continue
+        shutil.copytree(child, dest)
     return folder
 
 

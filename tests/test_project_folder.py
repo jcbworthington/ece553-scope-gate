@@ -51,6 +51,7 @@ def test_seed_folders_load_every_file_and_keep_projects_separate():
     loaded = {project.id: project for project in load_seed()}
     checkout = loaded["equipment-checkout"]
     booking = loaded["lab-room-booking"]
+    directory = loaded["staff-directory"]
 
     checkout_paths = [item.relative_path for item in checkout.files]
     booking_paths = [item.relative_path for item in booking.files]
@@ -62,8 +63,10 @@ def test_seed_folders_load_every_file_and_keep_projects_separate():
     assert "app/checkout.py" in checkout_paths
     assert "app/reminders.py" not in booking_paths
     assert "app/availability.py" in booking_paths
+    assert "app/search.py" in [item.relative_path for item in directory.files]
     assert len(checkout.files) >= 3
     assert len(booking.files) >= 3
+    assert len(directory.files) >= 3
 
     for project in (checkout, booking):
         pasted = project.prompt_text()
@@ -107,6 +110,8 @@ def test_seed_progress_matches_each_readme():
     booking = loaded["lab-room-booking"]
     booking_status = {item.id: item.status for item in booking.requirements}
     assert booking_status["R3"] is RequirementStatus.NOT_STARTED
+    directory = loaded["staff-directory"]
+    assert all(item.status is RequirementStatus.NOT_STARTED for item in directory.requirements)
     readme = next(item.text for item in booking.files if item.relative_path == "README.md")
     assert booking.original_need in readme
     assert "buffer_days: 4" in readme

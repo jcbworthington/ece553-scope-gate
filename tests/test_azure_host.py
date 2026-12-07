@@ -20,6 +20,7 @@ def test_pages_load_when_cwd_is_not_the_repo(tmp_path: Path, monkeypatch):
     body = home.get_data(as_text=True)
     assert 'value="equipment-checkout"' in body
     assert 'value="lab-room-booking"' in body
+    assert 'value="staff-directory"' in body
 
 
 def test_azure_instance_writes_working_copy_under_home(tmp_path: Path, monkeypatch):
@@ -73,6 +74,7 @@ def test_gunicorn_is_in_requirements():
 def test_packaged_seeds_are_in_the_repo():
     assert (SEED_ROOT / "equipment-checkout" / "README.md").is_file()
     assert (SEED_ROOT / "lab-room-booking" / "README.md").is_file()
+    assert (SEED_ROOT / "staff-directory" / "README.md").is_file()
 
 
 def test_empty_existing_working_dir_is_seeded(tmp_path: Path, monkeypatch):
@@ -86,8 +88,10 @@ def test_empty_existing_working_dir_is_seeded(tmp_path: Path, monkeypatch):
     assert page.status_code == 200
     assert 'value="equipment-checkout"' in body
     assert 'value="lab-room-booking"' in body
+    assert 'value="staff-directory"' in body
     assert (working / "equipment-checkout" / "README.md").is_file()
     assert (working / "lab-room-booking" / "README.md").is_file()
+    assert (working / "staff-directory" / "README.md").is_file()
 
 
 def test_local_reset_restores_both_seed_folders(tmp_path: Path, monkeypatch):
@@ -97,12 +101,14 @@ def test_local_reset_restores_both_seed_folders(tmp_path: Path, monkeypatch):
     client = app.test_client()
     assert client.get("/").status_code == 200
     (working / "lab-room-booking").rename(tmp_path / "removed-lab")
-    assert 'value="lab-room-booking"' not in client.get("/").get_data(as_text=True)
+    restored = client.get("/").get_data(as_text=True)
+    assert 'value="lab-room-booking"' in restored
     reset = client.post("/reset")
     assert reset.status_code == 302
     body = client.get("/").get_data(as_text=True)
     assert 'value="equipment-checkout"' in body
     assert 'value="lab-room-booking"' in body
+    assert 'value="staff-directory"' in body
 
 
 def test_health_does_not_load_working_copies(tmp_path: Path, monkeypatch):
@@ -140,6 +146,7 @@ def test_workflow_does_not_set_startup_command():
     assert "startup-command" not in text
     assert "chmod +x startup.sh" in text
     assert "data/projects/equipment-checkout/README.md" in text
+    assert "data/projects/staff-directory/README.md" in text
     assert "data/projects/**" in text
 
 

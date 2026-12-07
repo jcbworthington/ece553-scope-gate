@@ -10,7 +10,7 @@ python3 proposal/build_slides.py
 
 ## Project record
 
-Each seed is a folder under `data/projects/`. `equipment-checkout` and `lab-room-booking` each have a `README.md` plus the small project files the model will read. The README holds the original need, progress, due date, buffer, and decision log. There is no separate description object.
+Each seed is a folder under `data/projects/`. `equipment-checkout`, `lab-room-booking`, and `staff-directory` each have a `README.md` plus the small project files the model will read. The README holds the original need, progress, due date, buffer, and decision log. There is no separate description object.
 
 A later prompt pastes the folder with `Project.prompt_text()`. README comes first. Every other file follows in path order. Each block is the path, then the file text:
 

@@ -38,14 +38,17 @@ def test_dropdown_lists_only_hand_placed_folders(client):
     body = page.get_data(as_text=True)
     assert 'value="equipment-checkout"' in body
     assert 'value="lab-room-booking"' in body
+    assert 'value="staff-directory"' in body
     assert "Create project" not in body
     assert "<textarea" in body
     assert 'type="file"' in body
     assert 'data-project="equipment-checkout"' in body
     assert "Students reserve equipment" in body
     assert "Instructors book a lab room" in body
+    assert "Staff look up a colleague" in body
     assert "2026-12-11" in body
     assert "2026-12-04" in body
+    assert "2026-12-18" in body
     assert "A student can reserve an available item" in body
     assert "No decisions yet." in body
     assert "Checkout for" not in body
