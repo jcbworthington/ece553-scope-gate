@@ -1,7 +1,8 @@
 """Load each seed project as a folder of files.
 
 The running app must not write these folders. A later reset copies them over
-the working copy. The model sees every file, pasted by Project.prompt_text.
+the working copy. Tools may list and read files in that folder. Quote checks
+still use Project.prompt_text so a quote must appear in the on-disk files.
 """
 
 from __future__ import annotations
