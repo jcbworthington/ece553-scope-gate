@@ -1,11 +1,46 @@
-# ECE 553 final project proposal
+# Scope Gate
 
-First draft of the three-slide proposal: a client with no programming background submits a change, and the team decides whether it still belongs in the current project.
+ECE 553 final project: a client with no programming background submits a change, and the team decides whether it still belongs in the current project.
 
-The deck is `proposal/ECE553_proposal_draft.pptx`. Speaker notes are on each slide. To regenerate it after editing the layout:
+## How to run (zip hand-in)
+
+Unzip the folder and run it on your machine. You do not need GitHub or a hosted cloud app to start the site.
+
+1. Use **Python 3.12**.
+2. From the unzipped folder, install dependencies:
 
 ```bash
-python3 proposal/build_slides.py
+pip install -r requirements.txt
+```
+
+3. Put the homework key in the environment. **Do not put secrets in any file in this zip.**
+
+```bash
+export API_KEY_MF_AZURE_OPENAI="your-key-here"
+```
+
+Blob storage is optional. If `AZURE_STORAGE_CONNECTION_STRING` is unset, the app writes a working copy under `data/working/`. If that variable is set, the same paths are blobs in the container named by `AZURE_STORAGE_CONTAINER` (default `scope-projects`).
+
+4. Start the server with either:
+
+```bash
+bash startup.sh
+```
+
+or:
+
+```bash
+gunicorn --bind=0.0.0.0:8000 app:app
+```
+
+5. Open http://localhost:8000
+
+The client page is `/`. The developer page is `/developer`. `GET /health` returns `{"ok": true}`.
+
+Without `API_KEY_MF_AZURE_OPENAI`, a submit shows an error and does not record a decision. Tests do not need the key:
+
+```bash
+python3 -m pytest
 ```
 
 ## Project record
@@ -26,9 +61,9 @@ A later prompt pastes the folder with `Project.prompt_text()`. README comes firs
 
 The date rule lives in `scopegate/model.py` and does not call a model. It uses `buffer_days` and `small_buffer_days` from that project's README.
 
-`scopegate.judge_request(project_id, request_text)` reads that one hand-placed folder and calls the homework Azure OpenAI deployment. Set `API_KEY_MF_AZURE_OPENAI` in the environment first. The tests do not call the network and pass when the key is unset.
+`scopegate.judge_request(project_id, request_text)` reads that one hand-placed folder and calls the homework Azure OpenAI deployment. Set `API_KEY_MF_AZURE_OPENAI` in the environment first.
 
-`data/labels.json` holds expected outcomes and complexities, written before a scored run. `scopegate/score.py` compares a later draft with those labels. It checks outcome agreement and whether every quote is in that project's pasted files. It does not call the model. The live score is still waiting on `API_KEY_MF_AZURE_OPENAI`.
+`data/labels.json` holds expected outcomes and complexities, written before a scored run. `scopegate/score.py` compares a later draft with those labels. It checks outcome agreement and whether every quote is in that project's pasted files. It does not call the model.
 
 - High complexity moves the completion date.
 - Medium complexity moves it when `buffer_days` is below that project’s `small_buffer_days`.
@@ -37,25 +72,10 @@ The date rule lives in `scopegate/model.py` and does not call a model. It uses `
 
 Equipment checkout has 10 buffer days, so a medium request stays on the date. Lab room booking has 4, so the same band moves its date.
 
-```bash
-pip install -r requirements.txt
-python3 -m pytest
-python3 -m flask --app scopegate.web:create_app run --port 5055
-```
+With `AZURE_STORAGE_CONNECTION_STRING` unset, Reset deletes `data/working/` and recopies the seed folders. When the connection string is set, Reset copies the seed over those blobs and deletes `uploads/` blobs.
 
-The client page is `/` and the developer page is `/developer`. With `AZURE_STORAGE_CONNECTION_STRING` unset, decisions are written under `data/working/`, a copy of the hand-placed folders. Reset deletes that copy and recopies the folders. When the connection string is set, the same paths are blobs in the container named by `AZURE_STORAGE_CONTAINER` (default `scope-projects`). Place those folders in the container by hand. Reset copies the seed over those blobs and deletes `uploads/` blobs. Do not commit the connection string. Set `API_KEY_MF_AZURE_OPENAI` before a real submit. Without it, the page shows the error and does not record a decision.
+## Optional hosted deploy
 
-## Azure App Service
+The zip already runs locally as above. A Linux Python 3.12 Web App can use the same entry point. `runtime.txt` pins `python-3.12`. Prefer `gunicorn --bind=0.0.0.0:8000 --timeout 600 app:app` as the portal startup command. Set application settings by **name only** (`API_KEY_MF_AZURE_OPENAI`, optional `AZURE_STORAGE_CONNECTION_STRING`, optional `AZURE_STORAGE_CONTAINER`). Do not put those values in the zip or the repo. Optional `APP_DEBUG=1` is not a secret; turn it off after debugging. The hosted submit path keeps `client.responses.create` on deployment `ece553fall2026-gpt-6-luna-2026-09-22`.
 
-The site is not deployed from this repo. Create a Linux Python Web App in the portal, then enter these settings. Do not put the values in the repo.
-
-- Stack: Python 3.12. `runtime.txt` pins `python-3.12`.
-- Portal Startup Command should be `gunicorn --bind=0.0.0.0:8000 --timeout 600 app:app` because Oryx wraps gunicorn with the venv; `bash startup.sh` often does not.
-- `GET /health` returns `{"ok": true}` without copying working folders or importing Azure/OpenAI. Use it to tell a failed process start from a page-load error.
-- Optional application setting `APP_DEBUG=1` (not a secret): unhandled 500s return the exception text as plain text, with connection strings and API keys redacted. Turn it off after debugging.
-- Application settings, names only:
-  - `API_KEY_MF_AZURE_OPENAI`
-  - `AZURE_STORAGE_CONNECTION_STRING`
-- Optional application setting: `AZURE_STORAGE_CONTAINER` if the container is not `scope-projects`.
-- Place the mock project folders in that container by hand before the first request.
-- The hosted submit path keeps `client.responses.create` on deployment `ece553fall2026-gpt-6-luna-2026-09-22`. Do not create a new deployment.
+The proposal deck is `proposal/ECE553_proposal_draft.pptx`.
