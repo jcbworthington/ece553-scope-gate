@@ -1,8 +1,9 @@
 """Ask the homework model about one hand-placed project folder.
 
-The caller passes the dropdown id. This module reads that folder, pastes every
-file into one user message, and calls client.responses.create. It does not
-create projects, and it does not log the API key.
+The caller passes the dropdown id. This module loads that folder, sends the
+client request with Responses API tools, runs list_files / read_file /
+get_file_metadata locally, and parses the JSON reply. It does not create
+projects, write project files, or log the API key.
 """
 
 from __future__ import annotations
@@ -22,14 +23,34 @@ from scopegate.model import (
     client_message,
 )
 from scopegate.seed import SEED_ROOT, load_project
+from scopegate.tools import JUDGE_TOOLS, execute_tool_call
 
 API_KEY_ENV = "API_KEY_MF_AZURE_OPENAI"
 AZURE_ENDPOINT = "https://mf-ece553-gxxxx6789.services.ai.azure.com/"
 API_VERSION = "2025-03-01-preview"
 DEPLOYMENT = "ece553fall2026-gpt-6-luna-2026-09-22"
+MAX_TOOL_ROUNDS = 4
 
 _REPLY_KEYS = {"outcome", "complexity", "quotes", "reason"}
 _ISO_DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
+
+SYSTEM_INSTRUCTIONS = """You are a contract analyst for a fixed-scope project. Inspect the selected project folder with the provided tools before you decide. Quotes must be copied from files you read. Do not invent file contents.
+
+Reply with one JSON object and no other text. Use exactly these keys:
+- outcome: same_need, new_feature, need_changed, rejected, or not_clear
+- complexity: low, medium, or high
+- quotes: an array of short excerpts copied from the project files
+- reason: one sentence
+
+Choose outcome this way:
+- same_need: the request is still the original need or an existing requirement.
+- new_feature: extra work in the same product that could wait until after delivery, including items already listed as out of scope.
+- need_changed: the request replaces what the project is for.
+- rejected: the request does not belong in this product at all, now or later. Unrelated work is rejected, not a new feature.
+- not_clear: the request is too vague to compare to the original need, the requirements, or out of scope (for example "make it good" or "make it better"). Do not guess. Use an empty quotes array.
+
+Do not invent a due date. Do not add a date, a buffer, or any other key.
+""".strip()
 
 
 class PromptError(RecordError):
@@ -48,29 +69,14 @@ class Draft:
 
 
 def build_user_message(project: Project, request_text: str) -> str:
-    """One user message. The role sits in the text, as in the homework notebook."""
+    """User turn: the client request and which folder the tools may inspect."""
     request = request_text.strip()
-    return f"""You are a contract analyst for a fixed-scope project. Read only the project files below.
+    return f"""Project folder: {project.id}
 
 Client request:
 {request}
 
-Project files:
-{project.prompt_text()}
-Reply with one JSON object and no other text. Use exactly these keys:
-- outcome: same_need, new_feature, need_changed, rejected, or not_clear
-- complexity: low, medium, or high
-- quotes: an array of short excerpts copied from the project files
-- reason: one sentence
-
-Choose outcome this way:
-- same_need: the request is still the original need or an existing requirement.
-- new_feature: extra work in the same product that could wait until after delivery, including items already listed as out of scope.
-- need_changed: the request replaces what the project is for.
-- rejected: the request does not belong in this product at all, now or later. Unrelated work is rejected, not a new feature.
-- not_clear: the request is too vague to compare to the original need, the requirements, or out of scope (for example "make it good" or "make it better"). Do not guess. Use an empty quotes array.
-
-Do not invent a due date. Do not add a date, a buffer, or any other key.
+Use list_files, read_file, and get_file_metadata to inspect this folder. Directory '.' is the project root. Then reply with the JSON object described in the instructions.
 """
 
 
@@ -175,6 +181,78 @@ def _homework_client(api_key: str):
     )
 
 
+def _function_calls(response) -> list:
+    output = getattr(response, "output", None) or []
+    calls = []
+    for item in output:
+        item_type = getattr(item, "type", None)
+        if item_type == "function_call":
+            calls.append(item)
+    return calls
+
+
+def _output_text(response) -> str:
+    text = getattr(response, "output_text", None)
+    if isinstance(text, str) and text.strip():
+        return text
+    return ""
+
+
+def _run_tool_loop(model_client, project: Project, request_text: str, folder: Path):
+    """Homework Responses API cycle: model, local tools, previous_response_id."""
+    user_message = build_user_message(project, request_text)
+    kwargs = {
+        "model": DEPLOYMENT,
+        "instructions": SYSTEM_INSTRUCTIONS,
+        "tools": JUDGE_TOOLS,
+        "tool_choice": "auto",
+        "input": [
+            {
+                "role": "user",
+                "content": [
+                    {
+                        "type": "input_text",
+                        "text": user_message,
+                    }
+                ],
+            }
+        ],
+    }
+    response = model_client.responses.create(**kwargs)
+
+    for _round in range(MAX_TOOL_ROUNDS):
+        calls = _function_calls(response)
+        if not calls:
+            return response, user_message
+        tool_outputs = []
+        for function_call in calls:
+            try:
+                result = execute_tool_call(function_call, folder)
+            except Exception as error:
+                result = {"error": f"{type(error).__name__}: {error}"}
+            tool_outputs.append(
+                {
+                    "type": "function_call_output",
+                    "call_id": getattr(function_call, "call_id", ""),
+                    "output": json.dumps(result),
+                }
+            )
+        response_id = getattr(response, "id", None)
+        if not response_id:
+            raise PromptError("Model tool call was missing a response id.")
+        response = model_client.responses.create(
+            model=DEPLOYMENT,
+            previous_response_id=response_id,
+            instructions=SYSTEM_INSTRUCTIONS,
+            tools=JUDGE_TOOLS,
+            tool_choice="auto",
+            input=tool_outputs,
+        )
+    raise PromptError(
+        f"The model requested more than {MAX_TOOL_ROUNDS} tool rounds."
+    )
+
+
 def judge_request(
     project_id: str,
     request_text: str,
@@ -197,21 +275,12 @@ def judge_request(
     project = load_project(folder)
     key = _api_key()
     model_client = client if client is not None else _homework_client(key)
-    response = model_client.responses.create(
-        model=DEPLOYMENT,
-        input=[
-            {
-                "role": "user",
-                "content": [
-                    {
-                        "type": "input_text",
-                        "text": build_user_message(project, request_text),
-                    }
-                ],
-            }
-        ],
+    response, user_message = _run_tool_loop(
+        model_client, project, request_text, folder
     )
-    reply = getattr(response, "output_text", None)
-    if not isinstance(reply, str) or not reply.strip():
+    reply = _output_text(response)
+    if not reply:
         raise PromptError("Model reply was empty.")
+    if key in user_message or key in reply:
+        raise PromptError("The API key must not appear in the model exchange.")
     return parse_reply(reply, project)

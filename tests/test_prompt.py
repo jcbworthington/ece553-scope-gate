@@ -9,11 +9,14 @@ from scopegate.model import Complexity, Outcome
 from scopegate.prompt import (
     API_KEY_ENV,
     DEPLOYMENT,
+    MAX_TOOL_ROUNDS,
     PromptError,
+    SYSTEM_INSTRUCTIONS,
     build_user_message,
     judge_request,
     parse_reply,
 )
+from scopegate.tools import JUDGE_TOOLS
 from scopegate.seed import SEED_ROOT, load_project
 
 
@@ -40,17 +43,18 @@ def reply(**overrides) -> str:
     return json.dumps(data)
 
 
-def test_message_pastes_only_the_selected_folder(checkout, booking):
+def test_message_names_the_folder_and_does_not_paste_files(checkout, booking):
     message = build_user_message(checkout, "Put the item name in the reminder email.")
-    assert checkout.prompt_text() in message
+    assert "equipment-checkout" in message
     assert "Put the item name in the reminder email." in message
-    assert "rejected" in message
-    assert "Unrelated work is rejected" in message
-    assert "not_clear" in message
-    assert "make it good" in message
+    assert "list_files" in message
+    assert checkout.prompt_text() not in message
     assert booking.prompt_text() not in message
-    assert "app/reminders.py" in message
+    assert "A wish list" not in message
     assert "app/availability.py" not in message
+    assert "same_need" in SYSTEM_INSTRUCTIONS
+    assert "not_clear" in SYSTEM_INSTRUCTIONS
+    assert "make it good" in SYSTEM_INSTRUCTIONS
 
 
 def test_parse_applies_the_date_rule(checkout, booking):
@@ -185,7 +189,7 @@ def test_unknown_folder_is_not_created(monkeypatch):
         judge_request("brand-new-project", "Add a button.")
 
 
-def test_judge_sends_one_user_message_and_hides_the_key(monkeypatch, checkout):
+def test_judge_sends_instructions_and_tools_and_hides_the_key(monkeypatch, checkout):
     secret = "unit-test-key-not-for-azure"
     monkeypatch.setenv(API_KEY_ENV, secret)
     captured = {}
@@ -193,7 +197,7 @@ def test_judge_sends_one_user_message_and_hides_the_key(monkeypatch, checkout):
     class Responses:
         def create(self, **kwargs):
             captured.update(kwargs)
-            return SimpleNamespace(output_text=reply(complexity="low"))
+            return SimpleNamespace(id="resp_direct", output=[], output_text=reply(complexity="low"))
 
     draft = judge_request(
         "equipment-checkout",
@@ -201,10 +205,86 @@ def test_judge_sends_one_user_message_and_hides_the_key(monkeypatch, checkout):
         client=SimpleNamespace(responses=Responses()),
     )
     assert captured["model"] == DEPLOYMENT
+    assert captured["instructions"] == SYSTEM_INSTRUCTIONS
+    assert captured["tools"] == JUDGE_TOOLS
+    assert captured["tool_choice"] == "auto"
+    assert "previous_response_id" not in captured
     assert captured["input"][0]["role"] == "user"
-    assert captured["input"][0]["content"][0]["type"] == "input_text"
     body = captured["input"][0]["content"][0]["text"]
-    assert checkout.prompt_text() in body
+    assert checkout.prompt_text() not in body
     assert secret not in body
+    assert secret not in captured["instructions"]
     assert secret not in draft.reason
     assert draft.date_moved is False
+
+
+def test_judge_runs_local_tools_then_parses_json(monkeypatch, checkout):
+    secret = "unit-test-key-not-for-azure"
+    monkeypatch.setenv(API_KEY_ENV, secret)
+    calls = []
+
+    class Responses:
+        def create(self, **kwargs):
+            calls.append(kwargs)
+            if "previous_response_id" not in kwargs:
+                return SimpleNamespace(
+                    id="resp_tools",
+                    output_text="",
+                    output=[
+                        SimpleNamespace(
+                            type="function_call",
+                            name="list_files",
+                            arguments='{"directory": "."}',
+                            call_id="call_list",
+                        )
+                    ],
+                )
+            outputs = kwargs["input"]
+            assert outputs[0]["type"] == "function_call_output"
+            assert outputs[0]["call_id"] == "call_list"
+            listed = json.loads(outputs[0]["output"])
+            names = {entry["name"] for entry in listed["entries"]}
+            assert names == {"README.md", "app"}
+            assert kwargs["previous_response_id"] == "resp_tools"
+            assert kwargs["tools"] == JUDGE_TOOLS
+            return SimpleNamespace(
+                id="resp_final",
+                output=[],
+                output_text=reply(complexity="low"),
+            )
+
+    draft = judge_request(
+        "equipment-checkout",
+        "Put the item name in the reminder email.",
+        client=SimpleNamespace(responses=Responses()),
+    )
+    assert len(calls) == 2
+    assert draft.outcome is Outcome.SAME_NEED
+    assert draft.quotes
+
+
+def test_judge_stops_when_tool_rounds_exceed_the_cap(monkeypatch):
+    monkeypatch.setenv(API_KEY_ENV, "unit-test-key-not-for-azure")
+
+    class Responses:
+        def create(self, **kwargs):
+            return SimpleNamespace(
+                id="resp_again",
+                output_text="",
+                output=[
+                    SimpleNamespace(
+                        type="function_call",
+                        name="list_files",
+                        arguments='{"directory": "."}',
+                        call_id="call_list",
+                    )
+                ],
+            )
+
+    with pytest.raises(PromptError, match="tool rounds"):
+        judge_request(
+            "equipment-checkout",
+            "Put the item name in the reminder email.",
+            client=SimpleNamespace(responses=Responses()),
+        )
+    assert MAX_TOOL_ROUNDS == 4
